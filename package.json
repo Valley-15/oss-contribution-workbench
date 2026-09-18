@@ -1,7 +1,7 @@
 {
   "name": "oss-contribution-workbench",
   "version": "1.0.0",
-  "main": "index.js",
+  "private": true,
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -10,10 +10,6 @@
     "lint": "npm run lint:frontend && npm run lint:backend",
     "prepare": "husky"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
   "devDependencies": {
     "husky": "^9.1.7",
     "prettier": "^3.9.6"
