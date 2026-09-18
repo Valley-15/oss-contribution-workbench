@@ -10,8 +10,13 @@
     "lint": "npm run lint:frontend && npm run lint:backend",
     "prepare": "husky"
   },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx,json,css,md}": "prettier --write --ignore-unknown",
+    "*.{ts,tsx}": "eslint"
+  },
   "devDependencies": {
     "husky": "^9.1.7",
+    "lint-staged": "^16.4.0",
     "prettier": "^3.9.6"
   }
 }
