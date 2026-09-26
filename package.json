@@ -12,7 +12,8 @@
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx,json,css,md}": "prettier --write --ignore-unknown",
-    "*.{ts,tsx}": "eslint"
+    "backend/**/*.{ts,tsx}": "npm --prefix backend exec eslint --",
+    "frontend/**/*.{ts,tsx}": "npm --prefix frontend exec eslint --"
   },
   "devDependencies": {
     "husky": "^9.1.7",
