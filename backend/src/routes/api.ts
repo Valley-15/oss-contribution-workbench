@@ -5,8 +5,11 @@ import { getIssues, createIssue } from '../controllers/issues.controller.js';
 import { getContributions } from '../controllers/contributions.controller.js';
 import { validateBody } from '../middleware/validate.js';
 import { createIssueSchema } from '../validation/issues.js';
+import authRouter from './auth.routes.js';
 
 const router = Router();
+
+router.use('/auth', authRouter);
 
 router.get('/health', getHealth);
 router.get('/repositories', getRepositories);
