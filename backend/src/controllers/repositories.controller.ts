@@ -1,4 +1,8 @@
 import type { Request, Response, NextFunction } from 'express';
+import type {
+  CreateRepositoryInput,
+  UpdateRepositoryInput,
+} from '../validation/repositories.js';
 import { prisma } from '../lib/prisma.js';
 
 export async function getRepositories(
@@ -17,6 +21,210 @@ export async function getRepositories(
     });
 
     res.status(200).json({ repositories });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getRepositoryById(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const userId = req.session.userId;
+
+    // Ensure the user is authenticated.
+    if (!userId) {
+      res.status(401).json({
+        error: {
+          code: 'UNAUTHENTICATED',
+          message: 'Authentication required',
+        },
+      });
+      return;
+    }
+
+    const repositoryId = req.params.id as string;
+
+    const repository = await prisma.repository.findFirst({
+      where: {
+        id: repositoryId,
+        userId,
+      },
+    });
+
+    // Return 404 if the repository doesn't exist or belongs to another user.
+    if (!repository) {
+      res.status(404).json({
+        error: {
+          code: 'REPOSITORY_NOT_FOUND',
+          message: 'Repository not found',
+        },
+      });
+      return;
+    }
+
+    res.status(200).json({ repository });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function updateRepository(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const userId = req.session.userId;
+
+    // Ensure the user is authenticated.
+    if (!userId) {
+      res.status(401).json({
+        error: {
+          code: 'UNAUTHENTICATED',
+          message: 'Authentication required',
+        },
+      });
+      return;
+    }
+
+    const repositoryId = req.params.id as string;
+    const updateData = req.body as UpdateRepositoryInput;
+
+    const result = await prisma.repository.updateMany({
+      where: {
+        id: repositoryId,
+        userId,
+      },
+      data: updateData,
+    });
+
+    // Return 404 if the repository doesn't exist or belongs to another user.
+    if (result.count === 0) {
+      res.status(404).json({
+        error: {
+          code: 'REPOSITORY_NOT_FOUND',
+          message: 'Repository not found',
+        },
+      });
+      return;
+    }
+
+    const repository = await prisma.repository.findFirst({
+      where: {
+        id: repositoryId,
+        userId,
+      },
+    });
+
+    res.status(200).json({
+      message: 'Repository updated successfully',
+      repository,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function createRepository(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const userId = req.session.userId;
+
+    // Ensure the user is authenticated.
+    if (!userId) {
+      res.status(401).json({
+        error: {
+          code: 'UNAUTHENTICATED',
+          message: 'Authentication required',
+        },
+      });
+      return;
+    }
+
+    const repositoryData = req.body as CreateRepositoryInput;
+
+    const repository = await prisma.repository.create({
+      data: {
+        ...repositoryData,
+        user: {
+          connect: {
+            id: userId,
+          },
+        },
+      },
+    });
+
+    res.status(201).json({
+      message: 'Repository created successfully',
+      repository,
+    });
+  } catch (error) {
+    // Handle duplicate repositories.
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2002'
+    ) {
+      res.status(409).json({
+        error: {
+          code: 'REPOSITORY_ALREADY_EXISTS',
+          message: 'This repository has already been added',
+        },
+      });
+      return;
+    }
+
+    next(error);
+  }
+}
+
+export async function deleteRepository(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const userId = req.session.userId;
+
+    // Ensure the user is authenticated.
+    if (!userId) {
+      res.status(401).json({
+        error: {
+          code: 'UNAUTHENTICATED',
+          message: 'Authentication required',
+        },
+      });
+      return;
+    }
+
+    const repositoryId = req.params.id as string;
+
+    const result = await prisma.repository.deleteMany({
+      where: {
+        id: repositoryId,
+        userId,
+      },
+    });
+
+    // Return 404 if the repository doesn't exist or belongs to another user.
+    if (result.count === 0) {
+      res.status(404).json({
+        error: {
+          code: 'REPOSITORY_NOT_FOUND',
+          message: 'Repository not found',
+        },
+      });
+      return;
+    }
+
+    res.status(204).send();
   } catch (error) {
     next(error);
   }
