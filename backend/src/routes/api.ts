@@ -8,10 +8,20 @@ import {
   getRepositoryById,
   updateRepository,
 } from '../controllers/repositories.controller.js';
-import { getIssues, createIssue } from '../controllers/issues.controller.js';
+import {
+  getIssues,
+  createIssue,
+  getIssueById,
+  updateIssue,
+  deleteIssue,
+} from '../controllers/issues.controller.js';
 import { getContributions } from '../controllers/contributions.controller.js';
 import { validateBody, validateParams } from '../middleware/validate.js';
-import { createIssueSchema } from '../validation/issues.js';
+import {
+  createIssueSchema,
+  issueIdSchema,
+  updateIssueSchema,
+} from '../validation/issues.js';
 import {
   createRepositorySchema,
   repositoryIdSchema,
@@ -55,6 +65,18 @@ router.delete(
 
 router.get('/repositories', getRepositories);
 router.get('/issues', getIssues);
+
+router.get('/issues/:id', validateParams(issueIdSchema), getIssueById);
+
+router.patch(
+  '/issues/:id',
+  validateParams(issueIdSchema),
+  validateBody(updateIssueSchema),
+  updateIssue,
+);
+
+router.delete('/issues/:id', validateParams(issueIdSchema), deleteIssue);
+
 router.post('/issues', validateBody(createIssueSchema), createIssue);
 router.get('/contributions', getContributions);
 
