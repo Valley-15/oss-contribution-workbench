@@ -18,6 +18,19 @@ enum PersonalStatus {
   DONE
 }
 
+enum PullRequestPlatformStatus {
+  OPEN
+  CLOSED
+  MERGED
+}
+
+enum PullRequestReviewStatus {
+  PENDING
+  APPROVED
+  CHANGES_REQUESTED
+  COMMENTED
+}
+
 enum ActivityType {
   REPOSITORY_ADDED
   ISSUE_CREATED
@@ -25,6 +38,8 @@ enum ActivityType {
   PULL_REQUEST_CREATED
   PULL_REQUEST_UPDATED
   NOTE_CREATED
+  PULL_REQUEST_MERGED
+  PULL_REQUEST_REVIEWED
 }
 
 model User {
@@ -75,9 +90,10 @@ model Issue {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  repository Repository         @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
-  notes      ContributionNote[]
-  activities Activity[]
+  repository   Repository         @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  pullRequests PullRequest[]
+  notes        ContributionNote[]
+  activities   Activity[]
 
   @@unique([repositoryId, externalId])
   @@index([repositoryId])
@@ -85,22 +101,26 @@ model Issue {
 }
 
 model PullRequest {
-  id             String   @id @default(uuid())
+  id             String                     @id @default(uuid())
   repositoryId   String
+  issueId        String?
   externalId     String?
   title          String
   description    String?
   url            String?
-  platformStatus String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  platformStatus PullRequestPlatformStatus?
+  reviewStatus   PullRequestReviewStatus    @default(PENDING)
+  createdAt      DateTime                   @default(now())
+  updatedAt      DateTime                   @updatedAt
 
   repository Repository         @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  issue      Issue?             @relation(fields: [issueId], references: [id], onDelete: SetNull)
   notes      ContributionNote[]
   activities Activity[]
 
   @@unique([repositoryId, externalId])
   @@index([repositoryId])
+  @@index([issueId])
 }
 
 model ContributionNote {
@@ -120,6 +140,9 @@ model ContributionNote {
   pullRequest PullRequest? @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+  @@index([repositoryId])
+  @@index([issueId])
+  @@index([pullRequestId])
 }
 
 model Activity {
@@ -138,4 +161,14 @@ model Activity {
   pullRequest PullRequest? @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
+}
+
+model Session {
+  sid    String   @id @db.VarChar
+  sess   Json     @db.Json
+  expire DateTime @db.Timestamp(6)
+
+  @@index([expire], map: "IDX_session_expire")
+  @@map("session")
+  @@ignore
 }

@@ -15,7 +15,20 @@ import {
   updateIssue,
   deleteIssue,
 } from '../controllers/issues.controller.js';
-import { getContributions } from '../controllers/contributions.controller.js';
+import {
+  createPullRequest,
+  getPullRequests,
+  getPullRequestById,
+  updatePullRequest,
+  deletePullRequest,
+} from '../controllers/pull-requests.controller.js';
+import {
+  createContribution,
+  getContributions,
+  getContributionById,
+  updateContribution,
+  deleteContribution,
+} from '../controllers/contributions.controller.js';
 import { validateBody, validateParams } from '../middleware/validate.js';
 import {
   createIssueSchema,
@@ -24,9 +37,26 @@ import {
 } from '../validation/issues.js';
 import {
   createRepositorySchema,
-  repositoryIdSchema,
+  repositoryIdSchema as repositoryRouteIdSchema,
   updateRepositorySchema,
 } from '../validation/repositories.js';
+import {
+  createPullRequestSchema,
+  pullRequestIdSchema,
+  repositoryIdSchema as pullRequestRepositoryIdSchema,
+  updatePullRequestSchema,
+} from '../validation/pull-request.js';
+import {
+  createContributionSchema,
+  updateContributionSchema,
+  contributionIdSchema,
+} from '../validation/contributions.js';
+import {
+  getActivities,
+  getActivityById,
+} from '../controllers/activities.controller.js';
+
+import { activityIdSchema } from '../validation/activities.js';
 import authRouter from './auth.routes.js';
 
 const router = Router();
@@ -46,20 +76,20 @@ router.post(
 
 router.get(
   '/repositories/:id',
-  validateParams(repositoryIdSchema),
+  validateParams(repositoryRouteIdSchema),
   getRepositoryById,
 );
 
 router.patch(
   '/repositories/:id',
-  validateParams(repositoryIdSchema),
+  validateParams(repositoryRouteIdSchema),
   validateBody(updateRepositorySchema),
   updateRepository,
 );
 
 router.delete(
   '/repositories/:id',
-  validateParams(repositoryIdSchema),
+  validateParams(repositoryRouteIdSchema),
   deleteRepository,
 );
 
@@ -78,6 +108,72 @@ router.patch(
 router.delete('/issues/:id', validateParams(issueIdSchema), deleteIssue);
 
 router.post('/issues', validateBody(createIssueSchema), createIssue);
+
+router.post(
+  '/repositories/:repositoryId/pull-requests',
+  validateParams(pullRequestRepositoryIdSchema),
+  validateBody(createPullRequestSchema),
+  createPullRequest,
+);
+
+router.get(
+  '/repositories/:repositoryId/pull-requests',
+  validateParams(pullRequestRepositoryIdSchema),
+  getPullRequests,
+);
+
+router.get(
+  '/repositories/:repositoryId/pull-requests/:id',
+  validateParams(pullRequestRepositoryIdSchema.merge(pullRequestIdSchema)),
+  getPullRequestById,
+);
+
+router.patch(
+  '/repositories/:repositoryId/pull-requests/:id',
+  validateParams(pullRequestRepositoryIdSchema.merge(pullRequestIdSchema)),
+  validateBody(updatePullRequestSchema),
+  updatePullRequest,
+);
+
+router.delete(
+  '/repositories/:repositoryId/pull-requests/:id',
+  validateParams(pullRequestRepositoryIdSchema.merge(pullRequestIdSchema)),
+  deletePullRequest,
+);
+
+router.post(
+  '/contributions',
+  validateBody(createContributionSchema),
+  createContribution,
+);
+
 router.get('/contributions', getContributions);
+
+router.get(
+  '/contributions/:id',
+  validateParams(contributionIdSchema),
+  getContributionById,
+);
+
+router.patch(
+  '/contributions/:id',
+  validateParams(contributionIdSchema),
+  validateBody(updateContributionSchema),
+  updateContribution,
+);
+
+router.delete(
+  '/contributions/:id',
+  validateParams(contributionIdSchema),
+  deleteContribution,
+);
+
+router.get('/activities', getActivities);
+
+router.get(
+  '/activities/:id',
+  validateParams(activityIdSchema),
+  getActivityById,
+);
 
 export default router;

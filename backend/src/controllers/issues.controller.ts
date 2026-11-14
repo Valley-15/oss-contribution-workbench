@@ -68,19 +68,59 @@ export async function updateIssue(
 ) {
   try {
     const issueId = req.params.id as string;
+    const userId = req.session.userId;
     const updateData = req.body as UpdateIssueInput;
 
-    const result = await prisma.issue.updateMany({
-      where: {
-        id: issueId,
-        repository: {
-          userId: req.session.userId,
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Find the existing issue and verify ownership.
+      const existingIssue = await tx.issue.findFirst({
+        where: {
+          id: issueId,
+          repository: {
+            userId,
+          },
         },
-      },
-      data: updateData,
+        select: {
+          personalStatus: true,
+          repositoryId: true,
+        },
+      });
+
+      if (!existingIssue) {
+        return null;
+      }
+
+      // 2. Update the issue.
+      const issue = await tx.issue.update({
+        where: {
+          id: issueId,
+        },
+        data: updateData,
+      });
+
+      // 3. Check whether the issue has just been completed.
+      let activity = null;
+
+      if (
+        existingIssue.personalStatus !== 'DONE' &&
+        updateData.personalStatus === 'DONE'
+      ) {
+        activity = await tx.activity.create({
+          data: {
+            userId: userId as string,
+            repositoryId: existingIssue.repositoryId,
+            issueId: issue.id,
+            type: 'ISSUE_COMPLETED',
+            description: `Completed issue: ${issue.title}`,
+          },
+        });
+      }
+
+      return { issue, activity };
     });
 
-    if (result.count === 0) {
+    // Return 404 if the issue doesn't exist or belongs to another user.
+    if (!result) {
       res.status(404).json({
         error: {
           code: 'ISSUE_NOT_FOUND',
@@ -90,18 +130,9 @@ export async function updateIssue(
       return;
     }
 
-    const issue = await prisma.issue.findFirst({
-      where: {
-        id: issueId,
-        repository: {
-          userId: req.session.userId,
-        },
-      },
-    });
-
     res.status(200).json({
       message: 'Issue updated',
-      issue,
+      ...result,
     });
   } catch (error) {
     next(error);
@@ -150,6 +181,7 @@ export async function createIssue(
     const { title, description, personalStatus, repositoryId } =
       req.body as CreateIssueInput;
 
+    // Verify that the repository belongs to the logged-in user.
     const repository = await prisma.repository.findFirst({
       where: {
         id: repositoryId,
@@ -170,18 +202,35 @@ export async function createIssue(
       return;
     }
 
-    const issue = await prisma.issue.create({
-      data: {
-        title,
-        description,
-        personalStatus,
-        repositoryId: repository.id,
-      },
+    // Create the issue and its activity together.
+    const result = await prisma.$transaction(async (tx) => {
+      // 1. Record the issue in the personal tracker.
+      const issue = await tx.issue.create({
+        data: {
+          title,
+          description,
+          personalStatus,
+          repositoryId: repository.id,
+        },
+      });
+
+      // 2. Record the tracking activity.
+      const activity = await tx.activity.create({
+        data: {
+          userId: req.session.userId as string,
+          repositoryId: repository.id,
+          issueId: issue.id,
+          type: 'ISSUE_CREATED',
+          description: `Started tracking issue: ${issue.title}`,
+        },
+      });
+
+      return { issue, activity };
     });
 
     res.status(201).json({
       message: 'Issue created',
-      issue,
+      ...result,
     });
   } catch (error) {
     next(error);

@@ -149,20 +149,35 @@ export async function createRepository(
 
     const repositoryData = req.body as CreateRepositoryInput;
 
-    const repository = await prisma.repository.create({
-      data: {
-        ...repositoryData,
-        user: {
-          connect: {
-            id: userId,
+    const result = await prisma.$transaction(async (tx) => {
+      // Create the repository in the user's tracker.
+      const repository = await tx.repository.create({
+        data: {
+          ...repositoryData,
+          user: {
+            connect: {
+              id: userId,
+            },
           },
         },
-      },
+      });
+
+      // Record that the repository was added.
+      const activity = await tx.activity.create({
+        data: {
+          userId,
+          repositoryId: repository.id,
+          type: 'REPOSITORY_ADDED',
+          description: 'Added a repository to your tracker',
+        },
+      });
+
+      return { repository, activity };
     });
 
     res.status(201).json({
       message: 'Repository created successfully',
-      repository,
+      ...result,
     });
   } catch (error) {
     // Handle duplicate repositories.
