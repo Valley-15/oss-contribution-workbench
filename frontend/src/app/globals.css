@@ -1,8 +1,38 @@
 @import 'tailwindcss';
 
+/*
+  OSS Contribution Workbench
+  Design foundation: Quiet Productivity
+*/
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+
+  /* Core surfaces */
+  --background: #f8f8f5;
+  --surface: #ffffff;
+  --surface-subtle: #f1f1ec;
+
+  /* Typography */
+  --foreground: #242722;
+  --muted: #777b73;
+
+  /* Borders and hierarchy */
+  --border: #e5e6df;
+  --border-strong: #d2d5cb;
+
+  /* Restrained accent */
+  --accent: #526b56;
+  --accent-soft: #edf2eb;
+  --accent-foreground: #ffffff;
+
+  /* Status */
+  --success: #526b56;
+  --warning: #92733e;
+  --danger: #a34f49;
+
+  /* Shape */
+  --radius: 10px;
 }
 
 @theme inline {
@@ -12,15 +42,59 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
 }
 
 body {
+  min-height: 100vh;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Inputs use their own border/focus treatment.
+   Keep the global focus outline for buttons and other controls. */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
 }
