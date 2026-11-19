@@ -1,28 +1,69 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
 
-export async function apiGet<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method: 'GET',
-    credentials: 'include',
-    cache: 'no-store',
-    headers: {
-      Accept: 'application/json',
-    },
-  });
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export class ApiConnectionError extends Error {
+  constructor() {
+    super('Unable to connect to the service.');
+    this.name = 'ApiConnectionError';
+  }
+}
+
+async function apiRequest<T>(
+  path: string,
+  method: 'GET' | 'POST',
+  body?: unknown,
+): Promise<T> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      credentials: 'include',
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new ApiConnectionError();
+    }
+
+    throw error;
+  }
 
   if (!response.ok) {
     let message = `API request failed (${response.status})`;
 
     try {
-      const body = await response.json();
-      message = body.error?.message ?? message;
+      const responseBody = await response.json();
+      message = responseBody.error?.message ?? message;
     } catch {
-      // Keep the default error message if the response isn't JSON.
+      // Keep the default message if the response isn't JSON.
     }
 
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
 
   return response.json() as Promise<T>;
+}
+
+export function apiGet<T>(path: string): Promise<T> {
+  return apiRequest<T>(path, 'GET');
+}
+
+export function apiPost<T>(path: string, body: unknown): Promise<T> {
+  return apiRequest<T>(path, 'POST', body);
 }

@@ -2,37 +2,40 @@
 
 /*
   OSS Contribution Workbench
-  Design foundation: Quiet Productivity
+  Design foundation: Renaissance Atelier
 */
 
 :root {
   color-scheme: light;
 
-  /* Core surfaces */
-  --background: #f8f8f5;
-  --surface: #ffffff;
-  --surface-subtle: #f1f1ec;
+  /* Parchment surfaces */
+  --background: #efe1c5;
+  --surface: #f8eedb;
+  --surface-subtle: #ead9b8;
+  --surface-raised: #fff5e3;
 
-  /* Typography */
-  --foreground: #242722;
-  --muted: #777b73;
+  /* Antique ink */
+  --foreground: #493321;
+  --muted: #806d54;
+  --muted-soft: #9b876c;
 
-  /* Borders and hierarchy */
-  --border: #e5e6df;
-  --border-strong: #d2d5cb;
+  /* Aged borders */
+  --border: #d4bd94;
+  --border-strong: #b99a70;
 
-  /* Restrained accent */
-  --accent: #526b56;
-  --accent-soft: #edf2eb;
-  --accent-foreground: #ffffff;
+  /* Muted olive */
+  --accent: #68734d;
+  --accent-hover: #53613d;
+  --accent-soft: #e4e5cf;
+  --accent-foreground: #fff8e9;
 
   /* Status */
-  --success: #526b56;
-  --warning: #92733e;
-  --danger: #a34f49;
+  --success: #62734c;
+  --warning: #a77b3e;
+  --danger: #985448;
 
   /* Shape */
-  --radius: 10px;
+  --radius: 12px;
 }
 
 @theme inline {
@@ -48,6 +51,7 @@
 
 html {
   min-height: 100%;
+  background: var(--background);
 }
 
 body {
@@ -58,6 +62,34 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Classical typography */
+h1,
+h2,
+h3,
+h4 {
+  color: var(--foreground);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+/* Reusable atelier surfaces */
+.atelier-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--surface);
+}
+
+.atelier-panel-raised {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background-color: var(--surface-raised);
+}
+
+/* Decorative dividers */
+.atelier-divider {
+  border-color: var(--border);
+}
+
+/* Controls */
 button,
 input,
 textarea,
@@ -75,11 +107,18 @@ a {
   outline-offset: 3px;
 }
 
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
 ::selection {
   background: var(--accent-soft);
   color: var(--foreground);
 }
 
+/* Respect reduced-motion preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -89,12 +128,4 @@ a {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* Inputs use their own border/focus treatment.
-   Keep the global focus outline for buttons and other controls. */
-input:focus-visible,
-textarea:focus-visible,
-select:focus-visible {
-  outline: none;
 }
