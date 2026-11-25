@@ -78,8 +78,8 @@ export async function createPullRequest(
           repositoryId: repository.id,
           issueId: issueId ?? null,
           pullRequestId: pullRequest.id,
-          type: 'PULL_REQUEST_CREATED',
-          description: `Created pull request: ${title}`,
+          type: 'PULL_REQUEST_TRACKED',
+          description: `Started tracking pull request: ${title}`,
         },
       });
 

@@ -168,7 +168,7 @@ export async function createRepository(
           userId,
           repositoryId: repository.id,
           type: 'REPOSITORY_ADDED',
-          description: 'Added a repository to your tracker',
+          description: 'Added repository to your workspace',
         },
       });
 

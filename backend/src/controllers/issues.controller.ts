@@ -220,7 +220,7 @@ export async function createIssue(
           userId: req.session.userId as string,
           repositoryId: repository.id,
           issueId: issue.id,
-          type: 'ISSUE_CREATED',
+          type: 'ISSUE_TRACKED',
           description: `Started tracking issue: ${issue.title}`,
         },
       });

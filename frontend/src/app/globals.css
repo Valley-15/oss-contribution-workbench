@@ -129,3 +129,12 @@ select:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Global button cursor behaviour */
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}

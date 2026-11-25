@@ -39,9 +39,9 @@ type ActivityRecord = {
   id: string;
   type:
     | 'REPOSITORY_ADDED'
-    | 'ISSUE_CREATED'
+    | 'ISSUE_TRACKED'
     | 'ISSUE_COMPLETED'
-    | 'PULL_REQUEST_CREATED'
+    | 'PULL_REQUEST_TRACKED'
     | 'PULL_REQUEST_UPDATED'
     | 'NOTE_CREATED'
     | 'PULL_REQUEST_MERGED'
@@ -162,11 +162,11 @@ function formatActivityDate(value: string) {
 function getActivityTitle(type: ActivityRecord['type']) {
   const titles: Record<ActivityRecord['type'], string> = {
     REPOSITORY_ADDED: 'Repository added',
-    ISSUE_CREATED: 'Issue added',
+    ISSUE_TRACKED: 'Issue tracking started',
     ISSUE_COMPLETED: 'Issue completed',
-    PULL_REQUEST_CREATED: 'Pull request added',
+    PULL_REQUEST_TRACKED: 'Pull request tracking started',
     PULL_REQUEST_UPDATED: 'Pull request updated',
-    NOTE_CREATED: 'Contribution note added',
+    NOTE_CREATED: 'Contribution note created',
     PULL_REQUEST_MERGED: 'Pull request merged',
     PULL_REQUEST_REVIEWED: 'Pull request reviewed',
   };

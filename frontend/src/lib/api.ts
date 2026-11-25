@@ -20,7 +20,7 @@ export class ApiConnectionError extends Error {
 
 async function apiRequest<T>(
   path: string,
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   body?: unknown,
 ): Promise<T> {
   let response: Response;
@@ -57,6 +57,11 @@ async function apiRequest<T>(
     throw new ApiError(message, response.status);
   }
 
+  // DELETE requests may return 204 No Content.
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
   return response.json() as Promise<T>;
 }
 
@@ -66,4 +71,12 @@ export function apiGet<T>(path: string): Promise<T> {
 
 export function apiPost<T>(path: string, body: unknown): Promise<T> {
   return apiRequest<T>(path, 'POST', body);
+}
+
+export function apiPatch<T>(path: string, body: unknown): Promise<T> {
+  return apiRequest<T>(path, 'PATCH', body);
+}
+
+export function apiDelete(path: string): Promise<void> {
+  return apiRequest<void>(path, 'DELETE');
 }
