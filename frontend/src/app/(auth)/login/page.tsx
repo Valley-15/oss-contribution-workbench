@@ -62,7 +62,7 @@ export default function LoginPage() {
       }}
     >
       <div className="mb-7">
-        <p className="font-serif text-xs font-bold uppercase tracking-[0.18em] text-[#80613b]">
+        <p className="font-serif text-xs font-bold uppercase tracking-[0.18em] text-muted">
           Welcome back
         </p>
 
@@ -70,7 +70,7 @@ export default function LoginPage() {
           Sign in
         </h2>
 
-        <p className="mt-2 text-sm leading-relaxed text-[#806d54]">
+        <p className="mt-2 text-sm leading-relaxed text-muted">
           Sign in to continue your open-source journey.
         </p>
       </div>
@@ -93,7 +93,7 @@ export default function LoginPage() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@example.com"
-            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-[#a08b70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
+            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-muted-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
           />
         </div>
 
@@ -114,7 +114,7 @@ export default function LoginPage() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="Enter your password"
-            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-[#a08b70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
+            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-muted-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
           />
         </div>
 
@@ -137,7 +137,7 @@ export default function LoginPage() {
       </form>
 
       <div className="mt-7 border-t border-[#c9ad7d]/80 pt-6 text-center">
-        <p className="text-sm text-[#745c42]">
+        <p className="text-sm text-muted">
           Don&apos;t have an account?{' '}
           <Link
             href="/register"

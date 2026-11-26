@@ -59,7 +59,7 @@ export default function MobileNavigation() {
                 className={`flex min-h-12 items-center gap-3 rounded-md px-3 font-serif text-sm ${
                   isActive
                     ? 'bg-[#657044] font-semibold text-[#fff4dc]'
-                    : 'text-[#54391f] hover:bg-[#ead8b8]'
+                    : 'text-muted hover:bg-[#ead8b8]'
                 }`}
               >
                 <Icon size={19} strokeWidth={1.8} />
@@ -81,7 +81,7 @@ export default function MobileNavigation() {
               href={item.href}
               aria-current={isActive ? 'page' : undefined}
               className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 font-serif text-[10px] ${
-                isActive ? 'font-bold text-[#52613a]' : 'text-[#806d54]'
+                isActive ? 'font-bold text-[#52613a]' : 'text-muted'
               }`}
             >
               <Icon size={20} strokeWidth={1.8} />
@@ -103,7 +103,7 @@ export default function MobileNavigation() {
           className={`flex min-h-16 flex-col items-center justify-center gap-1 font-serif text-[10px] ${
             isMoreOpen || isAdditionalPage
               ? 'font-bold text-[#52613a]'
-              : 'text-[#806d54]'
+              : 'text-muted'
           }`}
         >
           {isMoreOpen ? (

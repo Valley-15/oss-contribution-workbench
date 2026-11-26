@@ -54,7 +54,7 @@ export default function RemoveRepositoryDialog({
 
             <p
               id="remove-repository-description"
-              className="mt-2 text-sm leading-6 text-[#806d54]"
+              className="mt-2 text-sm leading-6 text-muted"
             >
               You are about to stop tracking this project in your workspace.
             </p>
@@ -65,7 +65,7 @@ export default function RemoveRepositoryDialog({
             onClick={onClose}
             disabled={deleting}
             aria-label="Close dialog"
-            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-[#806d54] transition-colors hover:bg-[#ead5ad]/70 hover:text-[#493321] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-[#ead5ad]/70 hover:text-[#493321] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X size={18} />
           </button>
@@ -81,7 +81,7 @@ export default function RemoveRepositoryDialog({
               The following changes will happen:
             </p>
 
-            <ul className="mt-3 space-y-2 font-serif text-xs leading-5 text-[#745c42]">
+            <ul className="mt-3 space-y-2 font-serif text-xs leading-5 text-muted">
               <li>
                 <strong>Tracked issues:</strong> All issues linked to this
                 repository will be deleted from your workspace.
@@ -101,7 +101,7 @@ export default function RemoveRepositoryDialog({
             </ul>
           </div>
 
-          <p className="mt-4 font-serif text-xs leading-5 text-[#745c42]">
+          <p className="mt-4 font-serif text-xs leading-5 text-muted">
             This will not delete or modify the original project on GitHub or
             GitLab.
           </p>
@@ -121,7 +121,7 @@ export default function RemoveRepositoryDialog({
             type="button"
             onClick={onClose}
             disabled={deleting}
-            className="min-h-10 cursor-pointer rounded-md px-4 font-serif text-xs font-semibold text-[#745c42] transition-colors hover:bg-[#ead5ad]/70 disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-10 cursor-pointer rounded-md px-4 font-serif text-xs font-semibold text-muted transition-colors hover:bg-[#ead5ad]/70 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cancel
           </button>

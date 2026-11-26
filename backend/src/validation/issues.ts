@@ -1,18 +1,16 @@
 import { z } from 'zod';
 
-export const createIssueSchema = z.object({
-  title: z.string().trim().min(1).max(255),
-  description: z.string().trim().max(5000).nullable().optional(),
-  personalStatus: z.enum(['TODO', 'IN_PROGRESS', 'DONE']),
-  repositoryId: z.string().uuid(),
-});
+export const createIssueSchema = z
+  .object({
+    url: z.string().trim().url().max(2048),
+  })
+  .strict();
 
 export const updateIssueSchema = z
   .object({
-    title: z.string().trim().min(1).max(255).optional(),
-    description: z.string().trim().max(5000).nullable().optional(),
     personalStatus: z.enum(['TODO', 'IN_PROGRESS', 'DONE']).optional(),
   })
+  .strict()
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided',
   });
@@ -20,6 +18,20 @@ export const updateIssueSchema = z
 export const issueIdSchema = z.object({
   id: z.string().uuid(),
 });
+
+export const issuePaginationSchema = z
+  .object({
+    page: z.coerce.number().int().min(1).optional(),
+    limit: z.coerce
+      .number()
+      .pipe(
+        z.union([z.literal(5), z.literal(10), z.literal(20), z.literal(50)]),
+      )
+      .optional(),
+  })
+  .strict();
+
+export type IssuePaginationInput = z.infer<typeof issuePaginationSchema>;
 
 export type CreateIssueInput = z.infer<typeof createIssueSchema>;
 export type UpdateIssueInput = z.infer<typeof updateIssueSchema>;

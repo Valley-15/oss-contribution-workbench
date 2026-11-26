@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import type {
   CreateRepositoryInput,
   UpdateRepositoryInput,
+  RepositoryPaginationInput,
 } from '../validation/repositories.js';
 import { prisma } from '../lib/prisma.js';
 
@@ -11,16 +12,67 @@ export async function getRepositories(
   next: NextFunction,
 ) {
   try {
-    const repositories = await prisma.repository.findMany({
-      where: {
-        userId: req.session.userId,
-      },
-      orderBy: {
-        createdAt: 'desc',
+    const query = res.locals.validatedQuery as RepositoryPaginationInput;
+
+    const { page, limit, search } = query;
+
+    // Pagination is enabled only when page or limit is explicitly provided.
+    const paginationRequested =
+      req.query.page !== undefined || req.query.limit !== undefined;
+
+    const where = {
+      userId: req.session.userId,
+      ...(search
+        ? {
+            OR: [
+              { name: { contains: search, mode: 'insensitive' as const } },
+              { fullName: { contains: search, mode: 'insensitive' as const } },
+              {
+                description: {
+                  contains: search,
+                  mode: 'insensitive' as const,
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+
+    // Existing behaviour: return all matching repositories.
+    if (!paginationRequested) {
+      const repositories = await prisma.repository.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+      });
+
+      res.status(200).json({ repositories });
+      return;
+    }
+
+    // New behaviour: return only the requested page.
+    const currentPage = page ?? 1;
+    const pageSize = limit ?? 5;
+    const skip = (currentPage - 1) * pageSize;
+
+    const [repositories, totalItems] = await Promise.all([
+      prisma.repository.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: pageSize,
+      }),
+      prisma.repository.count({ where }),
+    ]);
+
+    res.status(200).json({
+      repositories,
+      pagination: {
+        page: currentPage,
+        limit: pageSize,
+        totalItems,
+        totalPages: Math.ceil(totalItems / pageSize),
       },
     });
-
-    res.status(200).json({ repositories });
   } catch (error) {
     next(error);
   }

@@ -192,7 +192,7 @@ function SectionHeading({
           {title}
         </h2>
 
-        <p className="mt-1 font-serif text-sm italic text-[#806d54]">
+        <p className="mt-1 font-serif text-sm italic text-muted">
           {description}
         </p>
       </div>
@@ -212,7 +212,7 @@ function SectionHeading({
 
 function StatusLabel({ children }: { children: React.ReactNode }) {
   return (
-    <span className="shrink-0 rounded-full border border-[#c6a66f] bg-[#f1dfb9] px-3 py-1 font-serif text-xs font-semibold text-[#68451e]">
+    <span className="shrink-0 rounded-full border border-[#c6a66f] bg-[#f1dfb9] px-3 py-1 font-serif text-xs font-semibold text-muted">
       {children}
     </span>
   );
@@ -247,7 +247,7 @@ function SummaryCard({
           </p>
         </div>
 
-        <p className="mt-3 max-w-full font-serif text-sm italic leading-snug text-[#74512f]">
+        <p className="mt-3 max-w-full font-serif text-sm italic leading-snug text-muted">
           {description}
         </p>
       </div>
@@ -257,7 +257,7 @@ function SummaryCard({
 
 function EmptyState({ children }: { children: React.ReactNode }) {
   return (
-    <p className="px-5 py-9 text-center font-serif text-sm italic text-[#806d54]">
+    <p className="px-5 py-9 text-center font-serif text-sm italic text-muted">
       {children}
     </p>
   );
@@ -332,7 +332,7 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-[1400px] px-5 py-12 md:px-10">
-        <p className="font-serif text-base italic text-[#806d54]">
+        <p className="font-serif text-base italic text-muted">
           Preparing your workspace...
         </p>
       </div>
@@ -355,7 +355,7 @@ export default function DashboardPage() {
               : 'Your workspace is temporarily unavailable'}
           </h1>
 
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#745c42]">
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
             {error ?? 'We could not load your workspace. Please try again.'}
           </p>
 
@@ -458,7 +458,7 @@ export default function DashboardPage() {
         <div className="absolute inset-0 z-0 bg-gradient-to-r from-[#f4e5c9] via-[#f4e5c9]/90 to-transparent" />
 
         <div className="relative z-10 max-w-[600px]">
-          <p className="font-serif text-xs font-bold uppercase tracking-[0.2em] text-[#80613b]">
+          <p className="font-serif text-xs font-bold uppercase tracking-[0.2em] text-muted">
             Your workspace
           </p>
 
@@ -466,7 +466,7 @@ export default function DashboardPage() {
             Overview
           </h1>
 
-          <p className="mt-2 font-serif text-base italic text-[#74512f] md:text-lg">
+          <p className="mt-2 font-serif text-base italic text-muted md:text-lg">
             A clear picture of your open-source journey.
           </p>
         </div>
@@ -514,7 +514,7 @@ export default function DashboardPage() {
                       {issue.title}
                     </p>
 
-                    <p className="mt-1 font-serif text-sm italic text-[#806d54]">
+                    <p className="mt-1 font-serif text-sm italic text-muted">
                       {repositoryNames.get(issue.repositoryId) ??
                         'Unknown repository'}
                     </p>
@@ -555,7 +555,7 @@ export default function DashboardPage() {
                       {pr.title}
                     </p>
 
-                    <p className="mt-1 font-serif text-sm italic text-[#806d54]">
+                    <p className="mt-1 font-serif text-sm italic text-muted">
                       {repositoryNames.get(pr.repositoryId) ??
                         'Unknown repository'}
                     </p>
@@ -599,7 +599,7 @@ export default function DashboardPage() {
                         {repository.fullName}
                       </p>
 
-                      <p className="mt-1 font-serif text-sm italic text-[#806d54]">
+                      <p className="mt-1 font-serif text-sm italic text-muted">
                         {repository.platform === 'GITHUB' ? 'GitHub' : 'GitLab'}
                       </p>
                     </div>
@@ -652,14 +652,14 @@ export default function DashboardPage() {
                       {getActivityTitle(activity.type)}
                     </p>
 
-                    <p className="mt-1 font-serif text-sm italic leading-snug text-[#806d54]">
+                    <p className="mt-1 font-serif text-sm italic leading-snug text-muted">
                       {activity.description}
                     </p>
                   </div>
 
                   <time
                     dateTime={activity.createdAt}
-                    className="shrink-0 text-right font-serif text-xs text-[#806d54]"
+                    className="shrink-0 text-right font-serif text-xs text-muted"
                   >
                     {formatActivityDate(activity.createdAt)}
                   </time>
@@ -685,7 +685,7 @@ export default function DashboardPage() {
           className="h-5 w-20 object-contain"
         />
 
-        <p className="font-serif text-xs italic text-[#806d54]">
+        <p className="font-serif text-xs italic text-muted">
           Built for thoughtful open-source work.
         </p>
 

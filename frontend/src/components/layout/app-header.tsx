@@ -25,7 +25,7 @@ export default function AppHeader() {
       }}
     >
       <div className="flex min-w-0 items-center gap-2 font-serif text-sm">
-        <span className="italic text-[#806d54]">Workspace</span>
+        <span className="italic text-muted">Workspace</span>
         <span className="text-[#a17a42]">/</span>
         <span className="truncate font-semibold text-[#493321]">
           {pageTitle}

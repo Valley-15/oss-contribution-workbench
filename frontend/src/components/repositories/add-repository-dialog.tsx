@@ -341,7 +341,7 @@ export default function AddRepositoryDialog({
 
           <p
             id="add-repository-description"
-            className="mt-1 text-xs leading-5 text-[#745c42]"
+            className="mt-1 text-xs leading-5 text-muted"
           >
             Enter the URL of the project you want to track.
           </p>
@@ -351,7 +351,7 @@ export default function AddRepositoryDialog({
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close dialog"
-          className="flex h-9 w-9 items-center justify-center rounded-md text-[#806d54] transition-colors hover:bg-[#d9bd8d]/50 hover:text-[#493321] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#52613a]"
+          className="flex h-9 w-9 items-center justify-center rounded-md text-muted transition-colors hover:bg-[#d9bd8d]/50 hover:text-[#493321] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#52613a]"
         >
           <X size={18} />
         </button>
@@ -361,13 +361,13 @@ export default function AddRepositoryDialog({
       <form onSubmit={handleSubmit} className="p-6">
         <label
           htmlFor="repository-url"
-          className="mb-2 block font-serif text-xs font-semibold text-[#59432d]"
+          className="mb-2 block font-serif text-xs font-semibold text-muted"
         >
           Repository URL
         </label>
 
         <div className="flex items-center gap-3 rounded-md border border-[#b99866] bg-[#fff7e8]/85 px-3 transition-colors focus-within:border-[#657044] focus-within:ring-2 focus-within:ring-[#657044]/15">
-          <Link2 size={17} className="shrink-0 text-[#806d54]" />
+          <Link2 size={17} className="shrink-0 text-muted" />
 
           <input
             ref={inputRef}
@@ -383,11 +383,11 @@ export default function AddRepositoryDialog({
             autoComplete="url"
             required
             disabled={isChecking || isSaving}
-            className="h-12 min-w-0 flex-1 bg-transparent text-sm text-[#493321] outline-none placeholder:text-[#a18b6b] disabled:opacity-60"
+            className="h-12 min-w-0 flex-1 bg-transparent text-sm text-[#493321] outline-none placeholder:text-muted-soft disabled:opacity-60"
           />
         </div>
 
-        <p className="mt-2 font-serif text-[11px] leading-5 text-[#806d54]">
+        <p className="mt-2 font-serif text-[11px] leading-5 text-muted">
           Public GitHub and GitLab repositories are supported.
         </p>
 
@@ -419,16 +419,16 @@ export default function AddRepositoryDialog({
               {preview.fullName}
             </p>
 
-            <p className="mt-1 font-serif text-xs text-[#806d54]">
+            <p className="mt-1 font-serif text-xs text-muted">
               {preview.platform === 'GITHUB' ? 'GitHub' : 'GitLab'}
             </p>
 
-            <p className="mt-3 font-serif text-xs leading-5 text-[#745c42]">
+            <p className="mt-3 font-serif text-xs leading-5 text-muted">
               {preview.description || 'No description available.'}
             </p>
 
             <div className="mt-3 border-t border-[#b99866]/50 pt-3">
-              <p className="font-serif text-[11px] text-[#806d54]">
+              <p className="font-serif text-[11px] text-muted">
                 Default branch:{' '}
                 <span className="font-semibold text-[#493321]">
                   {preview.defaultBranch || 'Not specified'}
@@ -444,7 +444,7 @@ export default function AddRepositoryDialog({
             type="button"
             onClick={() => dialogRef.current?.close()}
             disabled={isChecking || isSaving}
-            className="min-h-10 rounded-md px-4 font-serif text-xs font-semibold text-[#745c42] transition-colors hover:bg-[#ead5ad]/65 hover:text-[#493321] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#52613a] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-10 rounded-md px-4 font-serif text-xs font-semibold text-muted transition-colors hover:bg-[#ead5ad]/65 hover:text-[#493321] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#52613a] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cancel
           </button>

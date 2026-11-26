@@ -26,6 +26,23 @@ export const repositoryIdSchema = z.object({
   id: z.string().uuid(),
 });
 
+export const repositoryPaginationSchema = z
+  .object({
+    page: z.coerce.number().int().min(1).optional(),
+    limit: z.coerce
+      .number()
+      .pipe(
+        z.union([z.literal(5), z.literal(10), z.literal(20), z.literal(50)]),
+      )
+      .optional(),
+    search: z.string().trim().max(200).optional(),
+  })
+  .strict();
+
+export type RepositoryPaginationInput = z.infer<
+  typeof repositoryPaginationSchema
+>;
+
 export type CreateRepositoryInput = z.infer<typeof createRepositorySchema>;
 
 export type UpdateRepositoryInput = z.infer<typeof updateRepositorySchema>;

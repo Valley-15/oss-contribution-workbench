@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ExternalLink,
@@ -28,6 +28,12 @@ type Repository = {
 
 type RepositoriesResponse = {
   repositories: Repository[];
+  pagination: {
+    page: number;
+    limit: number;
+    totalItems: number;
+    totalPages: number;
+  };
 };
 
 function formatDate(value: string) {
@@ -73,15 +79,44 @@ export default function RepositoriesPage() {
   const [error, setError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
 
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
+
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: 5,
+    totalItems: 0,
+    totalPages: 0,
+  });
+
   useEffect(() => {
     let active = true;
 
     async function fetchRepositories() {
       try {
-        const response = await apiGet<RepositoriesResponse>('/repositories');
+        const params = new URLSearchParams({
+          page: String(currentPage),
+          limit: String(pageSize),
+        });
+
+        if (search.trim()) {
+          params.set('search', search.trim());
+        }
+
+        const response = await apiGet<RepositoriesResponse>(
+          `/repositories?${params.toString()}`,
+        );
 
         if (active) {
+          const lastPage = Math.max(1, response.pagination.totalPages);
+
+          if (currentPage > lastPage) {
+            setCurrentPage(lastPage);
+            return;
+          }
+
           setRepositories(response.repositories);
+          setPagination(response.pagination);
           setError(null);
         }
       } catch (err) {
@@ -100,35 +135,14 @@ export default function RepositoriesPage() {
     return () => {
       active = false;
     };
-  }, [retryCount]);
-
-  const filteredRepositories = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    if (!query) return repositories;
-
-    return repositories.filter((repository) => {
-      const searchableFields = [
-        repository.name,
-        repository.fullName,
-        repository.fullName.split('/')[0],
-        repository.description ?? '',
-        repository.platform,
-        repository.defaultBranch ?? '',
-      ];
-
-      return searchableFields.some((field) =>
-        field.toLowerCase().includes(query),
-      );
-    });
-  }, [repositories, search]);
+  }, [currentPage, pageSize, search, retryCount]);
 
   const hasSearch = search.trim().length > 0;
 
   if (loading) {
     return (
       <div className="mx-auto max-w-[1200px] px-6 py-12 md:px-10">
-        <p className="font-serif text-base italic text-[#806d54]">
+        <p className="font-serif text-base italic text-muted">
           Gathering your repositories...
         </p>
       </div>
@@ -153,7 +167,7 @@ export default function RepositoriesPage() {
               : 'Repositories unavailable'}
           </h1>
 
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#745c42]">
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
             {error}
           </p>
 
@@ -198,7 +212,7 @@ export default function RepositoriesPage() {
       {/* Page heading and primary action */}
       <section className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p className="font-serif text-[11px] font-medium uppercase tracking-[0.13em] text-[#806d54]">
+          <p className="font-serif text-[11px] font-medium uppercase tracking-[0.13em] text-muted">
             Workspace
           </p>
 
@@ -206,7 +220,7 @@ export default function RepositoriesPage() {
             Repositories
           </h1>
 
-          <p className="mt-2 max-w-lg font-serif text-sm leading-6 text-[#806d54]">
+          <p className="mt-2 max-w-lg font-serif text-sm leading-6 text-muted">
             Keep the open-source projects you follow organised in one place.
           </p>
         </div>
@@ -238,14 +252,14 @@ export default function RepositoriesPage() {
                 Your repositories
               </h2>
 
-              <p className="mt-1 font-serif text-sm italic text-[#806d54]">
+              <p className="mt-1 font-serif text-sm italic text-muted">
                 Projects you&apos;re keeping track of
               </p>
             </div>
 
-            <p className="font-serif text-xs tabular-nums text-[#806d54]">
-              {repositories.length}{' '}
-              {repositories.length === 1 ? 'repository' : 'repositories'}
+            <p className="font-serif text-xs tabular-nums text-muted">
+              {pagination.totalItems}{' '}
+              {pagination.totalItems === 1 ? 'repository' : 'repositories'}
             </p>
           </div>
 
@@ -256,7 +270,7 @@ export default function RepositoriesPage() {
                 size={17}
                 strokeWidth={1.7}
                 aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#806d54]"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
               />
 
               <input
@@ -264,18 +278,24 @@ export default function RepositoriesPage() {
                 role="searchbox"
                 inputMode="search"
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setCurrentPage(1);
+                }}
                 placeholder="Search by repository, owner or description"
                 aria-label="Search your repositories"
-                className="h-11 w-full rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 pl-10 pr-10 font-serif text-sm text-[#493321] outline-none placeholder:text-[#9a886e] focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
+                className="h-11 w-full rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 pl-10 pr-10 font-serif text-sm text-[#493321] outline-none placeholder:text-muted-soft focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
               />
 
               {hasSearch && (
                 <button
                   type="button"
-                  onClick={() => setSearch('')}
+                  onClick={() => {
+                    setSearch('');
+                    setCurrentPage(1);
+                  }}
                   aria-label="Clear repository search"
-                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-[#806d54] transition-colors hover:bg-[#ead8b8]/70 hover:text-[#493321] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#526b56]"
+                  className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted transition-colors hover:bg-[#ead8b8]/70 hover:text-[#493321] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#526b56]"
                 >
                   <X size={16} />
                 </button>
@@ -287,18 +307,21 @@ export default function RepositoriesPage() {
               aria-live="polite"
               aria-atomic="true"
             >
-              <p className="font-serif text-[11px] text-[#806d54]">
+              <p className="font-serif text-[11px] text-muted">
                 {hasSearch
-                  ? filteredRepositories.length === 0
+                  ? pagination.totalItems === 0
                     ? `No repositories found for "${search.trim()}"`
-                    : `Showing ${filteredRepositories.length} of ${repositories.length} repositories`
-                  : `Showing all ${repositories.length} repositories`}
+                    : `Showing ${repositories.length} of ${pagination.totalItems} matching repositories`
+                  : `Showing ${repositories.length} of ${pagination.totalItems} repositories`}
               </p>
 
-              {hasSearch && filteredRepositories.length > 0 && (
+              {hasSearch && pagination.totalItems > 0 && (
                 <button
                   type="button"
-                  onClick={() => setSearch('')}
+                  onClick={() => {
+                    setSearch('');
+                    setCurrentPage(1);
+                  }}
                   className="shrink-0 font-serif text-[11px] font-semibold text-[#52613a] underline underline-offset-4 hover:text-[#39472b]"
                 >
                   Clear search
@@ -309,9 +332,9 @@ export default function RepositoriesPage() {
 
           {/* Results */}
           <div className="min-h-[240px]">
-            {filteredRepositories.length > 0 ? (
+            {repositories.length > 0 ? (
               <ul className="divide-y divide-[#c9ad7d]/70">
-                {filteredRepositories.map((repository) => (
+                {repositories.map((repository) => (
                   <li
                     key={repository.id}
                     className="px-5 py-5 transition-colors duration-150 hover:bg-[#f1dfbd]/30"
@@ -337,19 +360,19 @@ export default function RepositoriesPage() {
                               </span>
                             </Link>
 
-                            <span className="rounded-sm border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2 py-0.5 font-serif text-[10px] text-[#745c42]">
+                            <span className="rounded-sm border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2 py-0.5 font-serif text-[10px] text-muted">
                               {repository.platform === 'GITHUB'
                                 ? 'GitHub'
                                 : 'GitLab'}
                             </span>
                           </div>
 
-                          <p className="mt-1 font-serif text-xs leading-5 text-[#806d54]">
+                          <p className="mt-1 font-serif text-xs leading-5 text-muted">
                             {repository.description ||
                               'No description available.'}
                           </p>
 
-                          <p className="mt-2 font-serif text-[11px] text-[#927b5d]">
+                          <p className="mt-2 font-serif text-[11px] text-muted-soft">
                             Added {formatDate(repository.createdAt)}
                           </p>
                         </div>
@@ -368,7 +391,7 @@ export default function RepositoriesPage() {
                           href={repository.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-10 items-center gap-2 font-serif text-xs font-semibold text-[#806d54] transition-colors hover:text-[#52613a] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56]"
+                          className="inline-flex min-h-10 items-center gap-2 font-serif text-xs font-semibold text-muted transition-colors hover:text-[#52613a] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56]"
                         >
                           Open on{' '}
                           {repository.platform === 'GITHUB'
@@ -381,17 +404,17 @@ export default function RepositoriesPage() {
                   </li>
                 ))}
               </ul>
-            ) : repositories.length === 0 ? (
+            ) : pagination.totalItems === 0 && !hasSearch ? (
               <div className="flex min-h-[240px] flex-col items-center justify-center px-6 text-center">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70">
-                  <GitBranch size={19} className="text-[#806d54]" />
+                  <GitBranch size={19} className="text-muted" />
                 </div>
 
                 <h3 className="mt-4 font-serif text-base font-semibold text-[#493321]">
                   No repositories yet
                 </h3>
 
-                <p className="mt-2 max-w-sm font-serif text-xs leading-5 text-[#806d54]">
+                <p className="mt-2 max-w-sm font-serif text-xs leading-5 text-muted">
                   Start building your collection by adding an open-source
                   project you want to follow.
                 </p>
@@ -408,26 +431,87 @@ export default function RepositoriesPage() {
             ) : (
               <div className="flex min-h-[240px] flex-col items-center justify-center px-6 text-center">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#ead8b8]/70">
-                  <Search size={18} className="text-[#806d54]" />
+                  <Search size={18} className="text-muted" />
                 </div>
 
                 <h3 className="mt-4 font-serif text-base font-semibold text-[#493321]">
                   No matching repositories
                 </h3>
 
-                <p className="mt-2 max-w-sm font-serif text-xs leading-5 text-[#806d54]">
+                <p className="mt-2 max-w-sm font-serif text-xs leading-5 text-muted">
                   Try another repository name, owner or description.
                 </p>
 
                 <button
                   type="button"
-                  onClick={() => setSearch('')}
+                  onClick={() => {
+                    setSearch('');
+                    setCurrentPage(1);
+                  }}
                   className="mt-4 min-h-10 px-3 font-serif text-xs font-semibold text-[#52613a] hover:underline"
                 >
                   Clear search
                 </button>
               </div>
             )}
+          </div>
+
+          {/* Pagination */}
+          <div className="flex flex-col gap-4 border-t border-[#c9ad7d]/80 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="repository-page-size"
+                className="font-serif text-xs text-muted"
+              >
+                Rows per page
+              </label>
+
+              <select
+                id="repository-page-size"
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setCurrentPage(1);
+                }}
+                className="h-9 rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 px-2 font-serif text-xs text-[#493321] outline-none focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
+              >
+                {[5, 10, 20, 50].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 sm:justify-end">
+              <p className="font-serif text-xs tabular-nums text-muted">
+                Page {pagination.totalPages === 0 ? 0 : currentPage} of{' '}
+                {pagination.totalPages}
+              </p>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setCurrentPage((page) => page - 1)}
+                  className="min-h-9 rounded-md border border-[#c9ad7d] px-3 font-serif text-xs text-[#493321] transition-colors hover:bg-[#ead8b8]/70 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Previous
+                </button>
+
+                <button
+                  type="button"
+                  disabled={
+                    pagination.totalPages === 0 ||
+                    currentPage >= pagination.totalPages
+                  }
+                  onClick={() => setCurrentPage((page) => page + 1)}
+                  className="min-h-9 rounded-md border border-[#c9ad7d] px-3 font-serif text-xs text-[#493321] transition-colors hover:bg-[#ead8b8]/70 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </section>

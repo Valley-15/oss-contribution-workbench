@@ -156,12 +156,12 @@ function SectionHeading({
         <h2 className="font-serif text-xl font-semibold text-[#493321]">
           {title}
         </h2>
-        <p className="mt-1 font-serif text-sm italic text-[#806d54]">
+        <p className="mt-1 font-serif text-sm italic text-muted">
           {description}
         </p>
       </div>
 
-      <span className="font-serif text-xs tabular-nums text-[#806d54]">
+      <span className="font-serif text-xs tabular-nums text-muted">
         {count} {count === 1 ? 'item' : 'items'}
       </span>
     </div>
@@ -170,7 +170,7 @@ function SectionHeading({
 
 function EmptySection({ message }: { message: string }) {
   return (
-    <p className="px-5 py-8 text-center font-serif text-sm italic text-[#806d54]">
+    <p className="px-5 py-8 text-center font-serif text-sm italic text-muted">
       {message}
     </p>
   );
@@ -191,7 +191,7 @@ function StatusLabel({ value }: { value: string }) {
   };
 
   return (
-    <span className="inline-flex rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2.5 py-1 font-serif text-[10px] text-[#745c42]">
+    <span className="inline-flex rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2.5 py-1 font-serif text-[10px] text-muted">
       {labels[value] ?? value.replaceAll('_', ' ')}
     </span>
   );
@@ -299,7 +299,7 @@ export default function RepositoryDetailsPage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-[1200px] px-6 py-12 md:px-10">
-        <p className="font-serif text-base italic text-[#806d54]">
+        <p className="font-serif text-base italic text-muted">
           Gathering your repository details...
         </p>
       </div>
@@ -324,7 +324,7 @@ export default function RepositoryDetailsPage() {
               : 'Repository unavailable'}
           </h1>
 
-          <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#745c42]">
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
             {error ?? 'We could not load this repository.'}
           </p>
 
@@ -381,7 +381,7 @@ export default function RepositoryDetailsPage() {
     <div className="mx-auto max-w-[1200px] px-6 py-9 md:px-10 md:py-11">
       <Link
         href="/repositories"
-        className="inline-flex cursor-pointer items-center gap-2 font-serif text-xs font-semibold text-[#806d54] transition-colors hover:text-[#52613a] hover:underline"
+        className="inline-flex cursor-pointer items-center gap-2 font-serif text-xs font-semibold text-muted transition-colors hover:text-[#52613a] hover:underline"
       >
         <ArrowLeft size={15} />
         All repositories
@@ -389,7 +389,7 @@ export default function RepositoryDetailsPage() {
 
       <section className="mt-7 flex flex-wrap items-start justify-between gap-5">
         <div className="min-w-0">
-          <p className="font-serif text-[11px] font-medium uppercase tracking-[0.13em] text-[#806d54]">
+          <p className="font-serif text-[11px] font-medium uppercase tracking-[0.13em] text-muted">
             Your tracking workspace
           </p>
 
@@ -401,17 +401,17 @@ export default function RepositoryDetailsPage() {
             </h1>
           </div>
 
-          <p className="mt-3 max-w-2xl font-serif text-sm leading-6 text-[#806d54]">
+          <p className="mt-3 max-w-2xl font-serif text-sm leading-6 text-muted">
             {repository.description || 'No description available.'}
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <span className="rounded-sm border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2 py-1 font-serif text-[10px] text-[#745c42]">
+            <span className="rounded-sm border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2 py-1 font-serif text-[10px] text-muted">
               {repository.platform === 'GITHUB' ? 'GitHub' : 'GitLab'}
             </span>
 
             {repository.defaultBranch && (
-              <span className="font-serif text-xs text-[#806d54]">
+              <span className="font-serif text-xs text-muted">
                 Default branch: {repository.defaultBranch}
               </span>
             )}
@@ -456,8 +456,8 @@ export default function RepositoryDetailsPage() {
             Your contribution overview
           </h2>
 
-          <p className="mt-1 font-serif text-sm italic text-[#806d54]">
-            A personal view of the work you`&apos;`re tracking here
+          <p className="mt-1 font-serif text-sm italic text-muted">
+            A personal view of the work you&apos;re tracking here
           </p>
 
           <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -474,14 +474,14 @@ export default function RepositoryDetailsPage() {
                 <p className="font-serif text-2xl font-semibold tabular-nums text-[#493321]">
                   {item.value}
                 </p>
-                <p className="mt-1 font-serif text-xs text-[#806d54]">
+                <p className="mt-1 font-serif text-xs text-muted">
                   {item.label}
                 </p>
               </div>
             ))}
           </div>
 
-          <p className="mt-4 font-serif text-xs text-[#806d54]">
+          <p className="mt-4 font-serif text-xs text-muted">
             {completedIssues} {completedIssues === 1 ? 'issue' : 'issues'}{' '}
             completed
           </p>
@@ -503,22 +503,19 @@ export default function RepositoryDetailsPage() {
               {issues.map((issue) => (
                 <li key={issue.id} className="px-5 py-4">
                   <div className="flex items-start gap-3">
-                    <CircleDot
-                      size={17}
-                      className="mt-1 shrink-0 text-[#806d54]"
-                    />
+                    <CircleDot size={17} className="mt-1 shrink-0 text-muted" />
                     <div className="min-w-0 flex-1">
                       <p className="font-serif text-sm font-semibold text-[#493321]">
                         {issue.title}
                       </p>
                       {issue.description && (
-                        <p className="mt-1 line-clamp-2 font-serif text-xs leading-5 text-[#806d54]">
+                        <p className="mt-1 line-clamp-2 font-serif text-xs leading-5 text-muted">
                           {issue.description}
                         </p>
                       )}
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <StatusLabel value={issue.personalStatus} />
-                        <span className="font-serif text-[10px] text-[#927b5d]">
+                        <span className="font-serif text-[10px] text-muted-soft">
                           Added {formatDate(issue.createdAt)}
                         </span>
                       </div>
@@ -546,14 +543,14 @@ export default function RepositoryDetailsPage() {
                   <div className="flex items-start gap-3">
                     <GitPullRequest
                       size={17}
-                      className="mt-1 shrink-0 text-[#806d54]"
+                      className="mt-1 shrink-0 text-muted"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="font-serif text-sm font-semibold text-[#493321]">
                         {pullRequest.title}
                       </p>
                       {pullRequest.description && (
-                        <p className="mt-1 line-clamp-2 font-serif text-xs leading-5 text-[#806d54]">
+                        <p className="mt-1 line-clamp-2 font-serif text-xs leading-5 text-muted">
                           {pullRequest.description}
                         </p>
                       )}
@@ -584,18 +581,15 @@ export default function RepositoryDetailsPage() {
             <ul className="divide-y divide-[#c9ad7d]/70">
               {notes.map((note) => (
                 <li key={note.id} className="flex gap-3 px-5 py-4">
-                  <NotebookPen
-                    size={17}
-                    className="mt-1 shrink-0 text-[#806d54]"
-                  />
+                  <NotebookPen size={17} className="mt-1 shrink-0 text-muted" />
                   <div className="min-w-0">
                     <p className="font-serif text-sm font-semibold text-[#493321]">
                       {note.title}
                     </p>
-                    <p className="mt-1 line-clamp-3 whitespace-pre-wrap font-serif text-xs leading-5 text-[#806d54]">
+                    <p className="mt-1 line-clamp-3 whitespace-pre-wrap font-serif text-xs leading-5 text-muted">
                       {note.content}
                     </p>
-                    <p className="mt-2 font-serif text-[10px] text-[#927b5d]">
+                    <p className="mt-2 font-serif text-[10px] text-muted-soft">
                       {formatDate(note.createdAt)}
                     </p>
                   </div>
@@ -620,13 +614,13 @@ export default function RepositoryDetailsPage() {
                 <li key={activity.id} className="flex gap-3 px-5 py-4">
                   <ActivityIcon
                     size={17}
-                    className="mt-1 shrink-0 text-[#806d54]"
+                    className="mt-1 shrink-0 text-muted"
                   />
                   <div className="min-w-0">
                     <p className="font-serif text-sm text-[#493321]">
                       {activity.description}
                     </p>
-                    <p className="mt-1 font-serif text-[10px] text-[#927b5d]">
+                    <p className="mt-1 font-serif text-[10px] text-muted-soft">
                       {formatDate(activity.createdAt)}
                     </p>
                   </div>

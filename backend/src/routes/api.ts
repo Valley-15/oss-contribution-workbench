@@ -29,16 +29,22 @@ import {
   updateContribution,
   deleteContribution,
 } from '../controllers/contributions.controller.js';
-import { validateBody, validateParams } from '../middleware/validate.js';
+import {
+  validateBody,
+  validateParams,
+  validateQuery,
+} from '../middleware/validate.js';
 import {
   createIssueSchema,
   issueIdSchema,
+  issuePaginationSchema,
   updateIssueSchema,
 } from '../validation/issues.js';
 import {
   createRepositorySchema,
   repositoryIdSchema as repositoryRouteIdSchema,
   updateRepositorySchema,
+  repositoryPaginationSchema,
 } from '../validation/repositories.js';
 import {
   createPullRequestSchema,
@@ -93,8 +99,12 @@ router.delete(
   deleteRepository,
 );
 
-router.get('/repositories', getRepositories);
-router.get('/issues', getIssues);
+router.get(
+  '/repositories',
+  validateQuery(repositoryPaginationSchema),
+  getRepositories,
+);
+router.get('/issues', validateQuery(issuePaginationSchema), getIssues);
 
 router.get('/issues/:id', validateParams(issueIdSchema), getIssueById);
 

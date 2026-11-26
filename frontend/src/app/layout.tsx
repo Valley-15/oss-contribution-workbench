@@ -16,6 +16,10 @@ export const metadata: Metadata = {
   title: 'OSS Contribution Workbench',
   description:
     'A calm, organised workspace for your open-source contributions.',
+  icons: {
+    icon: '/brand/oss-workbench-favicon.png',
+    shortcut: '/brand/oss-workbench-favicon.png',
+  },
 };
 
 export default function RootLayout({

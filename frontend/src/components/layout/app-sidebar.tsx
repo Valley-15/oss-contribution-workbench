@@ -79,7 +79,7 @@ export default function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                 <br />
                 Workbench
               </p>
-              <p className="mt-2 font-serif text-sm italic leading-snug text-[#765638]">
+              <p className="mt-2 font-serif text-sm italic leading-snug text-muted-soft">
                 Your open-source
                 <br />
                 workspace
@@ -94,7 +94,7 @@ export default function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-expanded={!collapsed}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="mt-5 flex h-10 w-full shrink-0 items-center justify-center rounded-lg border border-[#b99a70]/60 text-[#765638] transition-colors hover:bg-[#ead8b8]/80 hover:text-[#493321] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#80602d]"
+          className="mt-5 flex h-10 w-full shrink-0 items-center justify-center rounded-lg border border-[#b99a70]/60 text-muted-soft transition-colors hover:bg-[#ead8b8]/80 hover:text-[#493321] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#80602d]"
         >
           {collapsed ? (
             <PanelLeftOpen size={19} strokeWidth={1.8} />
@@ -117,7 +117,7 @@ export default function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
 
         <div className={collapsed ? 'mt-7' : 'shrink-0'}>
           {!collapsed && (
-            <p className="mb-4 px-3 font-serif text-xs font-bold uppercase tracking-[0.18em] text-[#765638]">
+            <p className="mb-4 px-3 font-serif text-xs font-bold uppercase tracking-[0.18em] text-muted-soft">
               Workspace
             </p>
           )}
@@ -138,7 +138,7 @@ export default function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                   } ${
                     isActive
                       ? 'border-[#8c7139] bg-[#657044] font-semibold text-[#fff4dc] shadow-[inset_0_1px_3px_rgba(255,255,255,0.28),0_2px_4px_rgba(65,45,20,0.18)]'
-                      : 'border-transparent text-[#54391f] hover:border-[#c6a879] hover:bg-[#ead8b8]/70'
+                      : 'border-transparent text-muted hover:border-[#c6a879] hover:bg-[#ead8b8]/70'
                   }`}
                 >
                   <Icon
@@ -181,7 +181,7 @@ export default function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
             } ${
               isCurrentPage(pathname, '/settings')
                 ? 'border border-[#8c7139] bg-[#657044] font-semibold text-[#fff4dc]'
-                : 'text-[#54391f] hover:bg-[#ead8b8]/70'
+                : 'text-muted hover:bg-[#ead8b8]/70'
             }`}
           >
             <Settings size={21} strokeWidth={1.8} />
@@ -205,7 +205,7 @@ export default function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                 <p className="font-serif text-sm font-bold text-[#493321]">
                   Your workspace
                 </p>
-                <p className="mt-0.5 font-serif text-xs italic text-[#806d54]">
+                <p className="mt-0.5 font-serif text-xs italic text-muted-soft">
                   Personal account
                 </p>
               </div>

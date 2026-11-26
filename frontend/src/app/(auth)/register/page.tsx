@@ -86,7 +86,7 @@ export default function RegisterPage() {
           Your account is ready
         </h2>
 
-        <p className="mt-3 text-sm leading-relaxed text-[#806d54]">
+        <p className="mt-3 text-sm leading-relaxed text-muted">
           Your account has been created successfully. Sign in to enter your
           open-source workspace.
         </p>
@@ -110,7 +110,7 @@ export default function RegisterPage() {
       }}
     >
       <div className="mb-7">
-        <p className="font-serif text-xs font-bold uppercase tracking-[0.18em] text-[#80613b]">
+        <p className="font-serif text-xs font-bold uppercase tracking-[0.18em] text-muted">
           Begin your journey
         </p>
 
@@ -118,7 +118,7 @@ export default function RegisterPage() {
           Create account
         </h2>
 
-        <p className="mt-2 text-sm leading-relaxed text-[#806d54]">
+        <p className="mt-2 text-sm leading-relaxed text-muted">
           Create your personal open-source workspace.
         </p>
       </div>
@@ -143,7 +143,7 @@ export default function RegisterPage() {
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="Your name"
-            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-[#a08b70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
+            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-muted-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
           />
         </div>
 
@@ -164,7 +164,7 @@ export default function RegisterPage() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@example.com"
-            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-[#a08b70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
+            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-muted-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
           />
         </div>
 
@@ -187,7 +187,7 @@ export default function RegisterPage() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="At least 12 characters"
-            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-[#a08b70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
+            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-muted-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
           />
         </div>
 
@@ -210,11 +210,11 @@ export default function RegisterPage() {
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.target.value)}
             placeholder="Enter your password again"
-            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-[#a08b70] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
+            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-muted-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
           />
         </div>
 
-        <p className="text-xs leading-relaxed text-[#806d54]">
+        <p className="text-xs leading-relaxed text-muted">
           Use a password containing at least 12 characters.
         </p>
 
@@ -237,7 +237,7 @@ export default function RegisterPage() {
       </form>
 
       <div className="mt-7 border-t border-[#c9ad7d]/80 pt-6 text-center">
-        <p className="text-sm text-[#745c42]">
+        <p className="text-sm text-muted">
           Already have an account?{' '}
           <Link
             href="/login"

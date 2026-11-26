@@ -29,14 +29,14 @@ export default function AuthLayout({
             Contribution Workbench
           </h1>
 
-          <p className="mt-2 font-serif text-sm italic text-[#806d54]">
+          <p className="mt-2 font-serif text-sm italic text-muted">
             Your open-source workspace
           </p>
         </div>
 
         {children}
 
-        <p className="mt-8 text-center font-serif text-xs italic text-[#806d54]">
+        <p className="mt-8 text-center font-serif text-xs italic text-muted">
           Built for thoughtful open-source work.
         </p>
       </div>
