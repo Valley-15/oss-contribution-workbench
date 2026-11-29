@@ -122,6 +122,7 @@ export default function TrackIssueDialog({
               id="issue-url"
               type="url"
               required
+              autoComplete="off"
               value={url}
               onChange={(event) => {
                 setUrl(event.target.value);

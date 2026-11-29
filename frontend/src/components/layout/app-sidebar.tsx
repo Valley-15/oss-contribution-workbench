@@ -67,7 +67,7 @@ export default function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
             width={76}
             height={76}
             priority
-            className={`shrink-0 rounded-xl border border-[#9b713a]/50 object-cover shadow-sm ${
+            className={`shrink-0 object-contain ${
               collapsed ? 'h-12 w-12' : 'h-[76px] w-[76px]'
             }`}
           />
@@ -150,6 +150,7 @@ export default function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
                         : 'text-[#80602d] group-hover:text-[#493321]'
                     }`}
                   />
+
                   {!collapsed && (
                     <span className="font-serif text-[16px]">{item.label}</span>
                   )}
@@ -159,7 +160,7 @@ export default function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
           </nav>
         </div>
 
-        <div className="mt-auto shrink-0 pt-8 pb-4">
+        <div className="mt-auto shrink-0 pt-0 pb-4">
           {!collapsed && (
             <Image
               src="/artwork/divider.png"
@@ -185,32 +186,11 @@ export default function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
             }`}
           >
             <Settings size={21} strokeWidth={1.8} />
+
             {!collapsed && (
               <span className="font-serif text-[16px]">Settings</span>
             )}
           </Link>
-
-          <div
-            className={`mt-5 flex items-center border-t border-[#b99a70]/70 pt-5 ${
-              collapsed ? 'justify-center' : 'gap-3'
-            }`}
-            title={collapsed ? 'Your workspace · Personal account' : undefined}
-          >
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#a77c3d] bg-[#e4c58c] font-serif text-lg font-bold text-[#593b1e] shadow-sm">
-              A
-            </div>
-
-            {!collapsed && (
-              <div className="min-w-0">
-                <p className="font-serif text-sm font-bold text-[#493321]">
-                  Your workspace
-                </p>
-                <p className="mt-0.5 font-serif text-xs italic text-muted-soft">
-                  Personal account
-                </p>
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </aside>

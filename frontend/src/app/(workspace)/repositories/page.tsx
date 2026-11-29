@@ -157,8 +157,9 @@ export default function RepositoriesPage() {
         <div
           className="rounded-xl border border-[#c49b5e] p-7 md:p-9"
           style={{
-            backgroundImage: "url('/artwork/parchment-texture.png')",
+            backgroundImage: "url('/artwork/parchment-light.png')",
             backgroundSize: 'cover',
+            backgroundPosition: 'center',
           }}
         >
           <h1 className="font-serif text-3xl font-bold text-[#493321]">
@@ -212,7 +213,7 @@ export default function RepositoriesPage() {
       {/* Page heading and primary action */}
       <section className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p className="font-serif text-[11px] font-medium uppercase tracking-[0.13em] text-muted">
+          <p className="font-serif text-[13px] font-medium uppercase tracking-[0.13em] text-muted">
             Workspace
           </p>
 
@@ -221,14 +222,14 @@ export default function RepositoriesPage() {
           </h1>
 
           <p className="mt-2 max-w-lg font-serif text-sm leading-6 text-muted">
-            Keep the open-source projects you follow organised in one place.
+            Track and organise the open-source repositories you contribute to.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => setIsAddDialogOpen(true)}
-          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[#9b7b45] bg-[#52613a] px-4 font-serif text-xs font-semibold text-white transition-colors hover:bg-[#43502f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56]"
+          className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-[#9b7b45] bg-[#52613a] px-4 font-serif text-[13px] font-semibold text-white transition-colors hover:bg-[#43502f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56]"
         >
           <Plus size={16} />
           Add repository
@@ -240,7 +241,7 @@ export default function RepositoriesPage() {
         <div
           className="overflow-hidden rounded-xl border border-[#c49b5e] shadow-[0_2px_7px_rgba(81,51,21,0.09)]"
           style={{
-            backgroundImage: "url('/artwork/parchment-texture.png')",
+            backgroundImage: "url('/artwork/parchment-light.png')",
             backgroundSize: 'cover',
             backgroundPosition: 'center',
           }}
@@ -248,7 +249,7 @@ export default function RepositoriesPage() {
           {/* Collection heading */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#c9ad7d]/80 px-5 py-4">
             <div>
-              <h2 className="font-serif text-xl font-semibold text-[#493321]">
+              <h2 className="font-serif text-[21px] font-semibold text-[#493321]">
                 Your repositories
               </h2>
 
@@ -257,7 +258,7 @@ export default function RepositoriesPage() {
               </p>
             </div>
 
-            <p className="font-serif text-xs tabular-nums text-muted">
+            <p className="font-serif text-[13px] tabular-nums text-muted">
               {pagination.totalItems}{' '}
               {pagination.totalItems === 1 ? 'repository' : 'repositories'}
             </p>
@@ -307,7 +308,7 @@ export default function RepositoriesPage() {
               aria-live="polite"
               aria-atomic="true"
             >
-              <p className="font-serif text-[11px] text-muted">
+              <p className="font-serif text-[13px] text-muted">
                 {hasSearch
                   ? pagination.totalItems === 0
                     ? `No repositories found for "${search.trim()}"`
@@ -322,7 +323,7 @@ export default function RepositoriesPage() {
                     setSearch('');
                     setCurrentPage(1);
                   }}
-                  className="shrink-0 font-serif text-[11px] font-semibold text-[#52613a] underline underline-offset-4 hover:text-[#39472b]"
+                  className="shrink-0 font-serif text-[13px] font-semibold text-[#52613a] underline underline-offset-4 hover:text-[#39472b]"
                 >
                   Clear search
                 </button>
@@ -353,26 +354,26 @@ export default function RepositoriesPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
                               href={`/repositories/${repository.id}`}
-                              className="break-all font-mono text-[13px] font-semibold tracking-tight text-[#493321] underline decoration-[#b99866]/60 underline-offset-4 transition-colors hover:text-[#52613a] hover:decoration-[#52613a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56]"
+                              className="break-all font-mono text-sm font-semibold tracking-tight text-[#493321] underline decoration-[#b99866]/60 underline-offset-4 transition-colors hover:text-[#52613a] hover:decoration-[#52613a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56]"
                             >
-                              <span className="break-all font-mono text-[13px] font-semibold tracking-tight text-[#493321]">
+                              <span className="break-all font-mono text-sm font-semibold tracking-tight text-[#493321]">
                                 {repository.fullName}
                               </span>
                             </Link>
 
-                            <span className="rounded-sm border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2 py-0.5 font-serif text-[10px] text-muted">
+                            <span className="rounded-sm border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2 py-0.5 font-serif text-[13px] text-muted">
                               {repository.platform === 'GITHUB'
                                 ? 'GitHub'
                                 : 'GitLab'}
                             </span>
                           </div>
 
-                          <p className="mt-1 font-serif text-xs leading-5 text-muted">
+                          <p className="mt-1 font-serif text-sm leading-6 text-muted">
                             {repository.description ||
                               'No description available.'}
                           </p>
 
-                          <p className="mt-2 font-serif text-[11px] text-muted-soft">
+                          <p className="mt-2 font-serif text-[13px] text-muted-soft">
                             Added {formatDate(repository.createdAt)}
                           </p>
                         </div>
@@ -381,7 +382,7 @@ export default function RepositoriesPage() {
                       <div className="flex shrink-0 flex-wrap items-center gap-4 self-start sm:self-center">
                         <Link
                           href={`/repositories/${repository.id}`}
-                          className="inline-flex min-h-10 items-center gap-2 rounded-md border border-[#9b7b45] bg-[#52613a] px-4 font-serif text-xs font-semibold text-white transition-colors hover:bg-[#43502f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56]"
+                          className="inline-flex min-h-10 items-center gap-2 rounded-md border border-[#9b7b45] bg-[#52613a] px-4 font-serif text-[13px] font-semibold text-white transition-colors hover:bg-[#43502f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56]"
                         >
                           View details
                           <ArrowRight size={14} />
@@ -391,7 +392,7 @@ export default function RepositoriesPage() {
                           href={repository.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-10 items-center gap-2 font-serif text-xs font-semibold text-muted transition-colors hover:text-[#52613a] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56]"
+                          className="inline-flex min-h-10 items-center gap-2 font-serif text-[13px] font-semibold text-muted transition-colors hover:text-[#52613a] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56]"
                         >
                           Open on{' '}
                           {repository.platform === 'GITHUB'
@@ -414,7 +415,7 @@ export default function RepositoriesPage() {
                   No repositories yet
                 </h3>
 
-                <p className="mt-2 max-w-sm font-serif text-xs leading-5 text-muted">
+                <p className="mt-2 max-w-sm font-serif text-sm leading-6 text-muted">
                   Start building your collection by adding an open-source
                   project you want to follow.
                 </p>
@@ -422,7 +423,7 @@ export default function RepositoriesPage() {
                 <button
                   type="button"
                   onClick={() => setIsAddDialogOpen(true)}
-                  className="mt-4 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-3 font-serif text-xs font-semibold text-[#52613a] hover:bg-[#ead8b8]/70 hover:underline"
+                  className="mt-4 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-3 font-serif text-[13px] font-semibold text-[#52613a] hover:bg-[#ead8b8]/70 hover:underline"
                 >
                   Add your first repository
                   <Plus size={15} />
@@ -438,7 +439,7 @@ export default function RepositoriesPage() {
                   No matching repositories
                 </h3>
 
-                <p className="mt-2 max-w-sm font-serif text-xs leading-5 text-muted">
+                <p className="mt-2 max-w-sm font-serif text-sm leading-6 text-muted">
                   Try another repository name, owner or description.
                 </p>
 
@@ -448,7 +449,7 @@ export default function RepositoriesPage() {
                     setSearch('');
                     setCurrentPage(1);
                   }}
-                  className="mt-4 min-h-10 px-3 font-serif text-xs font-semibold text-[#52613a] hover:underline"
+                  className="mt-4 min-h-10 px-3 font-serif text-[13px] font-semibold text-[#52613a] hover:underline"
                 >
                   Clear search
                 </button>
@@ -461,7 +462,7 @@ export default function RepositoriesPage() {
             <div className="flex items-center gap-2">
               <label
                 htmlFor="repository-page-size"
-                className="font-serif text-xs text-muted"
+                className="font-serif text-sm text-muted"
               >
                 Rows per page
               </label>
@@ -473,7 +474,7 @@ export default function RepositoriesPage() {
                   setPageSize(Number(event.target.value));
                   setCurrentPage(1);
                 }}
-                className="h-9 rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 px-2 font-serif text-xs text-[#493321] outline-none focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
+                className="h-9 rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 px-2 font-serif text-sm text-[#493321] outline-none focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
               >
                 {[5, 10, 20, 50].map((size) => (
                   <option key={size} value={size}>
@@ -484,7 +485,7 @@ export default function RepositoriesPage() {
             </div>
 
             <div className="flex items-center justify-between gap-4 sm:justify-end">
-              <p className="font-serif text-xs tabular-nums text-muted">
+              <p className="font-serif text-sm tabular-nums text-muted">
                 Page {pagination.totalPages === 0 ? 0 : currentPage} of{' '}
                 {pagination.totalPages}
               </p>
@@ -494,7 +495,7 @@ export default function RepositoriesPage() {
                   type="button"
                   disabled={currentPage <= 1}
                   onClick={() => setCurrentPage((page) => page - 1)}
-                  className="min-h-9 rounded-md border border-[#c9ad7d] px-3 font-serif text-xs text-[#493321] transition-colors hover:bg-[#ead8b8]/70 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="min-h-9 rounded-md border border-[#c9ad7d] px-3 font-serif text-sm text-[#493321] transition-colors hover:bg-[#ead8b8]/70 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Previous
                 </button>
@@ -506,7 +507,7 @@ export default function RepositoriesPage() {
                     currentPage >= pagination.totalPages
                   }
                   onClick={() => setCurrentPage((page) => page + 1)}
-                  className="min-h-9 rounded-md border border-[#c9ad7d] px-3 font-serif text-xs text-[#493321] transition-colors hover:bg-[#ead8b8]/70 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="min-h-9 rounded-md border border-[#c9ad7d] px-3 font-serif text-sm text-[#493321] transition-colors hover:bg-[#ead8b8]/70 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Next
                 </button>

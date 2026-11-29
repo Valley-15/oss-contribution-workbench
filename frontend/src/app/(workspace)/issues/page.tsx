@@ -112,7 +112,12 @@ function StatusLabel({ value }: { value: string }) {
   };
 
   return (
-    <span className="inline-flex rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2.5 py-1 font-serif text-[10px] text-muted">
+    <span
+      title={
+        'This is the issue status on GitHub or GitLab. It is controlled by the provider and cannot be changed here.'
+      }
+      className="inline-flex h-9 shrink-0 cursor-help items-center justify-center whitespace-nowrap rounded-md border border-[#c9ad7d] bg-[#f1dfbd]/70 px-3 font-serif text-xs font-semibold text-muted"
+    >
       {labels[value] ?? value.replaceAll('_', ' ')}
     </span>
   );
@@ -265,25 +270,38 @@ export default function IssuesPage() {
         <div
           className="rounded-xl border border-[#c49b5e] p-7 md:p-9"
           style={{
-            backgroundImage: "url('/artwork/parchment-texture.png')",
+            backgroundImage: "url('/artwork/parchment-light.png')",
             backgroundSize: 'cover',
+            backgroundPosition: 'center',
           }}
         >
           <h1 className="font-serif text-3xl font-bold text-[#493321]">
-            {sessionExpired ? 'Your session has expired' : 'Issues unavailable'}
+            {sessionExpired
+              ? 'Your session has expired'
+              : 'Repositories unavailable'}
           </h1>
 
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
-            {error ?? 'We could not load your tracked issues.'}
+            {error}
           </p>
 
           {sessionExpired ? (
-            <Link
-              href="/login"
-              className="mt-6 inline-flex min-h-11 items-center rounded-lg border border-[#9b7b45] bg-[#52613a] px-5 font-serif text-sm font-semibold text-white hover:bg-[#43502f]"
-            >
-              Sign in
-            </Link>
+            <div className="mt-6 flex flex-wrap items-center gap-5">
+              <Link
+                href="/login"
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#9b7b45] bg-[#f0dfbd]/90 px-5 font-serif text-sm font-semibold text-[#594323] shadow-sm hover:bg-[#e7d1a7]"
+              >
+                Sign in
+                <ArrowRight size={16} />
+              </Link>
+
+              <Link
+                href="/register"
+                className="font-serif text-sm font-semibold text-[#52613a] underline underline-offset-4"
+              >
+                Create an account
+              </Link>
+            </div>
           ) : (
             <button
               type="button"
@@ -292,9 +310,10 @@ export default function IssuesPage() {
                 setLoading(true);
                 setRetryCount((count) => count + 1);
               }}
-              className="mt-6 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-[#9b7b45] bg-[#52613a] px-5 font-serif text-sm font-semibold text-white hover:bg-[#43502f]"
+              className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#9b7b45] bg-[#f0dfbd]/90 px-5 font-serif text-sm font-semibold text-[#594323] shadow-sm hover:bg-[#e7d1a7]"
             >
               Try again
+              <ArrowRight size={16} />
             </button>
           )}
         </div>
@@ -314,7 +333,7 @@ export default function IssuesPage() {
     <div className="mx-auto max-w-[1200px] px-6 py-9 md:px-10 md:py-11">
       <section className="flex flex-wrap items-end justify-between gap-5">
         <div>
-          <p className="font-serif text-[11px] font-medium uppercase tracking-[0.13em] text-muted">
+          <p className="font-serif text-xs font-medium uppercase tracking-[0.13em] text-muted">
             Workspace
           </p>
 
@@ -340,7 +359,7 @@ export default function IssuesPage() {
       <section
         className="mt-8 rounded-xl border border-[#c49b5e] p-5 shadow-[0_2px_7px_rgba(81,51,21,0.09)] md:p-6"
         style={{
-          backgroundImage: "url('/artwork/parchment-texture.png')",
+          backgroundImage: "url('/artwork/parchment-light.png')",
           backgroundSize: 'cover',
           backgroundPosition: 'center',
         }}
@@ -361,19 +380,33 @@ export default function IssuesPage() {
           ].map((item) => (
             <div
               key={item.label}
-              className="rounded-lg border border-[#c9ad7d]/80 bg-[#fff4df]/50 p-4"
+              className="rounded-lg border border-[#c9ad7d]/80 p-4 shadow-[0_1px_3px_rgba(81,51,21,0.06)]"
+              style={{
+                backgroundImage: "url('/artwork/parchment-light.png')",
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+              }}
             >
               <p className="font-serif text-2xl font-semibold tabular-nums text-[#493321]">
                 {item.value}
               </p>
 
-              <p className="mt-1 font-serif text-xs text-muted">{item.label}</p>
+              <p className="mt-1 font-serif text-[13px] text-muted">
+                {item.label}
+              </p>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="mt-8 overflow-hidden rounded-xl border border-[#c49b5e] bg-[#fff4df]/30">
+      <section
+        className="mt-8 overflow-hidden rounded-xl border border-[#c49b5e] shadow-[0_2px_7px_rgba(81,51,21,0.09)]"
+        style={{
+          backgroundImage: "url('/artwork/parchment-light.png')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#c9ad7d]/80 px-5 py-4">
           <div>
             <h2 className="font-serif text-xl font-semibold text-[#493321]">
@@ -385,7 +418,7 @@ export default function IssuesPage() {
             </p>
           </div>
 
-          <span className="font-serif text-xs tabular-nums text-muted">
+          <span className="font-serif text-[13px] tabular-nums text-muted">
             {workspace.pagination.totalItems}{' '}
             {workspace.pagination.totalItems === 1 ? 'issue' : 'issues'}
           </span>
@@ -408,7 +441,7 @@ export default function IssuesPage() {
               No tracked issues yet
             </h3>
 
-            <p className="mt-2 max-w-sm font-serif text-xs leading-5 text-muted">
+            <p className="mt-2 max-w-sm font-serif text-sm leading-6 text-muted">
               Find an open-source issue you want to work on and start tracking
               it here.
             </p>
@@ -441,7 +474,7 @@ export default function IssuesPage() {
                         {issue.title}
                       </h3>
 
-                      <p className="mt-1 font-serif text-xs text-muted">
+                      <p className="mt-1 font-serif text-[13px] text-muted">
                         {repository?.fullName ?? 'Repository unavailable'}
                       </p>
 
@@ -449,9 +482,9 @@ export default function IssuesPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <label
                             htmlFor={`personal-status-${issue.id}`}
-                            className="font-serif text-[10px] font-semibold text-muted"
+                            className="font-serif text-xs font-semibold text-muted"
                           >
-                            My status
+                            My status:
                           </label>
 
                           <select
@@ -464,7 +497,7 @@ export default function IssuesPage() {
                                 event.target.value as PersonalStatus,
                               )
                             }
-                            className="h-9 cursor-pointer rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 px-2 font-serif text-xs text-[#493321] outline-none focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15 disabled:cursor-wait disabled:opacity-60"
+                            className="h-9 cursor-pointer rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 px-3 font-serif text-xs font-semibold text-[#493321] outline-none focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15 disabled:cursor-wait disabled:opacity-60"
                           >
                             <option value="TODO">To do</option>
                             <option value="IN_PROGRESS">In progress</option>
@@ -472,7 +505,7 @@ export default function IssuesPage() {
                           </select>
 
                           {isUpdating && (
-                            <span className="font-serif text-[10px] italic text-muted">
+                            <span className="font-serif text-xs italic text-muted">
                               Saving...
                             </span>
                           )}
@@ -480,15 +513,16 @@ export default function IssuesPage() {
 
                         {issue.platformStatus && (
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-serif text-[10px] text-muted-soft">
-                              Platform status · Read-only
+                            <span className="font-serif text-xs font-semibold text-muted">
+                              Platform status:
                             </span>
+
                             <StatusLabel value={issue.platformStatus} />
                           </div>
                         )}
                       </div>
 
-                      <p className="mt-3 font-serif text-[10px] text-muted-soft">
+                      <p className="mt-3 font-serif text-xs text-muted-soft">
                         Tracking since {formatDate(issue.createdAt)}
                       </p>
                     </div>
@@ -500,7 +534,7 @@ export default function IssuesPage() {
                           target="_blank"
                           rel="noopener noreferrer"
                           aria-label={`Open original issue: ${issue.title}`}
-                          className="inline-flex items-center gap-1 font-serif text-xs font-semibold text-[#52613a] hover:underline"
+                          className="inline-flex items-center gap-1 font-serif text-[13px] font-semibold text-[#52613a] hover:underline"
                         >
                           <span className="hidden sm:inline">Open issue</span>
                           <ExternalLink size={14} />
@@ -530,7 +564,7 @@ export default function IssuesPage() {
             <div className="flex items-center gap-2">
               <label
                 htmlFor="issue-page-size"
-                className="font-serif text-xs text-muted"
+                className="font-serif text-sm text-muted"
               >
                 Issues per page
               </label>
@@ -552,7 +586,7 @@ export default function IssuesPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <span className="font-serif text-xs tabular-nums text-muted">
+              <span className="font-serif text-sm tabular-nums text-muted">
                 Page {workspace.pagination.page} of{' '}
                 {workspace.pagination.totalPages}
               </span>
@@ -590,7 +624,7 @@ export default function IssuesPage() {
       <div className="mt-6">
         <Link
           href="/repositories"
-          className="inline-flex items-center gap-2 font-serif text-xs font-semibold text-[#52613a] hover:underline"
+          className="inline-flex items-center gap-2 font-serif text-[13px] font-semibold text-[#52613a] hover:underline"
         >
           Browse your repositories
           <ArrowRight size={14} />

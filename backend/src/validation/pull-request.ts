@@ -1,30 +1,49 @@
 import { z } from 'zod';
 
-export const createPullRequestSchema = z.object({
-  title: z.string().trim().min(1).max(255),
-  description: z.string().trim().max(5000).nullable().optional(),
-  url: z.string().url().max(2048).nullable().optional(),
-  issueId: z.string().uuid().nullable().optional(),
-  platformStatus: z.enum(['OPEN', 'CLOSED', 'MERGED']).nullable().optional(),
-  reviewStatus: z
-    .enum(['PENDING', 'APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'])
-    .optional(),
-});
-
-export const updatePullRequestSchema = z
+export const createPullRequestSchema = z
   .object({
-    title: z.string().trim().min(1).max(255).optional(),
-    description: z.string().trim().max(5000).nullable().optional(),
-    url: z.string().url().max(2048).nullable().optional(),
-    platformStatus: z.enum(['OPEN', 'CLOSED', 'MERGED']).nullable().optional(),
+    url: z.string().trim().url().max(2048),
+  })
+  .strict();
+
+export const updatePullRequestWorkflowSchema = z
+  .object({
+    workflowStatus: z.enum([
+      'TODO',
+      'IN_PROGRESS',
+      'IN_REVIEW',
+      'CHANGES_REQUESTED',
+    ]),
+  })
+  .strict();
+
+export const pullRequestPaginationSchema = z
+  .object({
+    page: z.coerce.number().int().min(1).optional(),
+    limit: z.coerce
+      .number()
+      .pipe(
+        z.union([z.literal(5), z.literal(10), z.literal(20), z.literal(50)]),
+      )
+      .optional(),
+    search: z.string().trim().max(100).optional(),
+    repositoryId: z.string().uuid().optional(),
+    platformStatus: z.enum(['OPEN', 'CLOSED', 'MERGED']).optional(),
     reviewStatus: z
       .enum(['PENDING', 'APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'])
       .optional(),
-    issueId: z.string().uuid().nullable().optional(),
+    workflowStatus: z
+      .enum([
+        'TODO',
+        'IN_PROGRESS',
+        'IN_REVIEW',
+        'CHANGES_REQUESTED',
+        'MERGED',
+        'CLOSED',
+      ])
+      .optional(),
   })
-  .refine((data) => Object.keys(data).length > 0, {
-    message: 'At least one field must be provided',
-  });
+  .strict();
 
 export const pullRequestIdSchema = z.object({
   id: z.string().uuid(),
@@ -36,4 +55,10 @@ export const repositoryIdSchema = z.object({
 
 export type CreatePullRequestInput = z.infer<typeof createPullRequestSchema>;
 
-export type UpdatePullRequestInput = z.infer<typeof updatePullRequestSchema>;
+export type UpdatePullRequestWorkflowInput = z.infer<
+  typeof updatePullRequestWorkflowSchema
+>;
+
+export type PullRequestPaginationInput = z.infer<
+  typeof pullRequestPaginationSchema
+>;

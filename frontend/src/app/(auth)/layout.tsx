@@ -22,7 +22,7 @@ export default function AuthLayout({
             width={76}
             height={76}
             priority
-            className="h-[76px] w-[76px] rounded-xl border border-[#9b713a]/60 object-cover shadow-sm"
+            className="h-[76px] w-[76px] object-contain"
           />
 
           <h1 className="mt-4 font-serif text-3xl font-bold tracking-tight text-[#493321]">

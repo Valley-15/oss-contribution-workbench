@@ -210,9 +210,20 @@ function SectionHeading({
   );
 }
 
-function StatusLabel({ children }: { children: React.ReactNode }) {
+function StatusLabel({
+  children,
+  tooltip,
+}: {
+  children: React.ReactNode;
+  tooltip?: string;
+}) {
   return (
-    <span className="shrink-0 rounded-full border border-[#c6a66f] bg-[#f1dfb9] px-3 py-1 font-serif text-xs font-semibold text-muted">
+    <span
+      title={tooltip}
+      className={`shrink-0 rounded-full border border-[#c6a66f] bg-[#f1dfb9] px-3 py-1 font-serif text-xs font-semibold text-muted ${
+        tooltip ? 'cursor-help' : ''
+      }`}
+    >
       {children}
     </span>
   );
@@ -231,7 +242,7 @@ function SummaryCard({
     <article
       className="relative isolate min-h-[150px] overflow-hidden rounded-xl border border-[#c49b5e] shadow-[0_3px_8px_rgba(81,51,21,0.12)]"
       style={{
-        backgroundImage: "url('/artwork/parchment-texture.png')",
+        backgroundImage: "url('/artwork/parchment-light.png')",
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}
@@ -268,7 +279,7 @@ function ParchmentPanel({ children }: { children: React.ReactNode }) {
     <div
       className="overflow-hidden rounded-xl border border-[#c49b5e] shadow-[0_2px_7px_rgba(81,51,21,0.09)]"
       style={{
-        backgroundImage: "url('/artwork/parchment-texture.png')",
+        backgroundImage: "url('/artwork/parchment-light.png')",
         backgroundSize: 'cover',
         backgroundPosition: 'center',
       }}
@@ -345,7 +356,7 @@ export default function DashboardPage() {
         <div
           className="rounded-xl border border-[#c49b5e] p-7 md:p-9"
           style={{
-            backgroundImage: "url('/artwork/parchment-texture.png')",
+            backgroundImage: "url('/artwork/parchment-light.png')",
             backgroundSize: 'cover',
           }}
         >
@@ -520,8 +531,8 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  <StatusLabel>
-                    {formatIssueStatus(issue.personalStatus)}
+                  <StatusLabel tooltip="This shows your personal progress on the issue. You can change it from the Issues page.">
+                    My status: {formatIssueStatus(issue.personalStatus)}
                   </StatusLabel>
                 </div>
               ))}
@@ -606,7 +617,14 @@ export default function DashboardPage() {
                   </div>
 
                   <span className="shrink-0 text-[#80602d]">
-                    <ExternalLink size={17} />
+                    <Link
+                      href={`/repositories/${encodeURIComponent(repository.id)}`}
+                      aria-label={`Open ${repository.fullName}`}
+                      title={`Open ${repository.fullName}`}
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-[#80602d] transition-colors hover:bg-[#ead8b8]/70 hover:text-[#52613a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
+                    >
+                      <ExternalLink size={17} />
+                    </Link>
                   </span>
                 </div>
               ))}

@@ -1,9 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { apiPost, ApiError, ApiConnectionError } from '@/lib/api';
+import { apiGet, apiPost, ApiError, ApiConnectionError } from '@/lib/api';
+import {
+  renderGoogleIdentityButton,
+  type GoogleCredentialResponse,
+} from '@/lib/google-identity';
 
 type LoginResponse = {
   message: string;
@@ -14,13 +18,146 @@ type LoginResponse = {
   };
 };
 
+function PasswordVisibilityIcon({ visible }: { visible: boolean }) {
+  return visible ? (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      className="h-5 w-5"
+    >
+      <path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8" strokeLinecap="round" />
+      <path
+        d="M9.9 5.2A10.8 10.8 0 0112 5c5.2 0 8.7 4.5 9.5 6.5a10.8 10.8 0 01-3.1 4.2M6.2 6.2A13 13 0 002.5 11.5c.8 2 4.3 6.5 9.5 6.5 1 0 2-.2 2.9-.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ) : (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      className="h-5 w-5"
+    >
+      <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </svg>
+  );
+}
+
 export default function LoginPage() {
   const router = useRouter();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [googleReady, setGoogleReady] = useState(false);
+  const googleButtonRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const googleResult = params.get('googleResult');
+
+    let message = '';
+
+    if (googleResult === 'account-exists') {
+      message =
+        'An account with this email already exists. Please sign in using your existing method, then connect Google from Settings.';
+    } else if (googleResult === 'rate-limited') {
+      message = 'Too many attempts. Please wait and try again.';
+    } else if (googleResult === 'failed') {
+      message = 'Google authentication failed. Please try again.';
+    }
+
+    if (message) {
+      // This effect intentionally transfers a URL result into UI state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setError(message);
+    }
+
+    if (googleResult) {
+      window.history.replaceState({}, '', '/login');
+    }
+  }, []);
+
+  const handleGoogleCredential = useCallback(
+    async (response: GoogleCredentialResponse) => {
+      setError('');
+      setIsSubmitting(true);
+
+      try {
+        await apiPost<LoginResponse>('/auth/google', {
+          idToken: response.credential,
+        });
+
+        router.replace('/dashboard');
+        router.refresh();
+      } catch (err) {
+        let result = 'failed';
+
+        if (err instanceof ApiError && err.status === 409) {
+          result = 'account-exists';
+        } else if (err instanceof ApiError && err.status === 429) {
+          result = 'rate-limited';
+        }
+
+        // The backend may have consumed the nonce.
+        // Reload so the next page load obtains a fresh one.
+        window.location.replace(`/login?googleResult=${result}`);
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [router],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function initializeGoogle() {
+      try {
+        const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+
+        if (!clientId) {
+          throw new Error('Google client ID is not configured.');
+        }
+
+        const { nonce } = await apiGet<{ nonce: string }>('/auth/google/nonce');
+
+        if (cancelled || !googleButtonRef.current) {
+          return;
+        }
+
+        await renderGoogleIdentityButton(googleButtonRef.current, {
+          clientId,
+          nonce,
+          callback: handleGoogleCredential,
+        });
+
+        if (!cancelled) {
+          setGoogleReady(true);
+        }
+      } catch {
+        if (!cancelled) {
+          setError(
+            'Google sign-in is currently unavailable. Please try again later.',
+          );
+        }
+      }
+    }
+
+    void initializeGoogle();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [handleGoogleCredential]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -88,7 +225,7 @@ export default function LoginPage() {
             id="email"
             name="email"
             type="email"
-            autoComplete="email"
+            autoComplete="off"
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
@@ -105,17 +242,37 @@ export default function LoginPage() {
             Password
           </label>
 
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Enter your password"
-            className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 text-sm text-[#493321] placeholder:text-muted-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
-          />
+          <div className="relative">
+            <input
+              id="password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="Enter your password"
+              className="min-h-12 w-full rounded-md border border-[#c5aa7b] bg-[#fff9ed]/80 px-4 pr-12 text-sm text-[#493321] placeholder:text-muted-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#657044]"
+            />
+
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-0 flex w-12 cursor-pointer items-center justify-center text-[#75643d] hover:text-[#493321]"
+            >
+              <PasswordVisibilityIcon visible={showPassword} />
+            </button>
+          </div>
+        </div>
+
+        <div className="-mt-3 flex justify-end">
+          <Link
+            href="/forgot-password"
+            className="cursor-pointer font-serif text-sm font-semibold text-[#52613a] underline underline-offset-4 hover:text-[#39482b]"
+          >
+            Forgot password?
+          </Link>
         </div>
 
         {error && (
@@ -135,6 +292,19 @@ export default function LoginPage() {
           {isSubmitting ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
+
+      <div className="mt-5 flex justify-center">
+        {!googleReady && (
+          <div className="flex min-h-10 items-center gap-2 font-serif text-xs text-muted">
+            <span>Loading Google sign-in...</span>
+          </div>
+        )}
+
+        <div
+          ref={googleButtonRef}
+          className={!googleReady ? 'hidden' : 'block'}
+        />
+      </div>
 
       <div className="mt-7 border-t border-[#c9ad7d]/80 pt-6 text-center">
         <p className="text-sm text-muted">

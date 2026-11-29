@@ -17,9 +17,9 @@
   /* Antique ink */
   --foreground: #493321;
 
-  /* Contrasting text */
-  --muted: #303638;
-  --muted-soft: #50595a;
+  /* High-contrast antique ink */
+  --muted: #302014;
+  --muted-soft: #493321;
 
   /* Aged borders */
   --border: #d4bd94;
@@ -97,6 +97,12 @@ h4 {
   color: var(--muted-soft);
 }
 
+/* Supporting descriptions and explanatory text */
+.atelier-text-supporting {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
 /* Decorative dividers */
 .atelier-divider {
   border-color: var(--border);
@@ -143,11 +149,13 @@ select:focus-visible {
   }
 }
 
-/* Global button cursor behaviour */
-button:not(:disabled) {
+/* Global interactive cursor behaviour */
+button:not(:disabled),
+select:not(:disabled) {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+select:disabled {
   cursor: not-allowed;
 }

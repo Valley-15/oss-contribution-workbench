@@ -380,7 +380,7 @@ export default function AddRepositoryDialog({
               setError('');
             }}
             placeholder="https://github.com/owner/repository"
-            autoComplete="url"
+            autoComplete="off"
             required
             disabled={isChecking || isSaving}
             className="h-12 min-w-0 flex-1 bg-transparent text-sm text-[#493321] outline-none placeholder:text-muted-soft disabled:opacity-60"

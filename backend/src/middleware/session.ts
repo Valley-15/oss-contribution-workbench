@@ -1,7 +1,6 @@
 import 'dotenv/config';
 import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
-import { Pool } from 'pg';
 
 const sessionSecret = process.env.SESSION_SECRET;
 const databaseUrl = process.env.DATABASE_URL;
@@ -14,15 +13,11 @@ if (!databaseUrl) {
   throw new Error('DATABASE_URL is not configured');
 }
 
-const sessionPool = new Pool({
-  connectionString: databaseUrl,
-});
-
 const PgSessionStore = connectPgSimple(session);
 
 export const sessionMiddleware = session({
   store: new PgSessionStore({
-    pool: sessionPool,
+    conString: databaseUrl,
     createTableIfMissing: true,
   }),
 

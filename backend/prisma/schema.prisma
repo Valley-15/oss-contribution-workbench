@@ -31,6 +31,15 @@ enum PullRequestReviewStatus {
   COMMENTED
 }
 
+enum PRWorkflowStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  CHANGES_REQUESTED
+  MERGED
+  CLOSED
+}
+
 enum ActivityType {
   REPOSITORY_ADDED
   ISSUE_TRACKED
@@ -40,19 +49,23 @@ enum ActivityType {
   NOTE_CREATED
   PULL_REQUEST_MERGED
   PULL_REQUEST_REVIEWED
+  PULL_REQUEST_WORKFLOW_UPDATED
 }
 
 model User {
   id           String   @id @default(uuid())
   name         String
   email        String   @unique
-  passwordHash String
+  passwordHash String?
+  googleId     String?  @unique
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  repositories Repository[]
-  notes        ContributionNote[]
-  activities   Activity[]
+  repositories          Repository[]
+  notes                 ContributionNote[]
+  activities            Activity[]
+  gitlabConnection      GitLabConnection?
+  passwordResetTokens   PasswordResetToken[]
 }
 
 model Repository {
@@ -108,19 +121,39 @@ model PullRequest {
   title          String
   description    String?
   url            String?
+
+  // Information retrieved from GitHub or GitLab.
   platformStatus PullRequestPlatformStatus?
   reviewStatus   PullRequestReviewStatus    @default(PENDING)
-  createdAt      DateTime                   @default(now())
-  updatedAt      DateTime                   @updatedAt
+  workflowStatus PRWorkflowStatus           @default(TODO)
+
+  // Contributor and branch information.
+  authorLogin           String?
+  headRepositoryFullName String?
+  headBranch            String?
+  baseBranch            String?
+  isDraft               Boolean              @default(false)
+
+  // Provider timestamps.
+  providerCreatedAt DateTime?
+  providerUpdatedAt DateTime?
+  mergedAt          DateTime?
+  closedAt          DateTime?
+  lastSyncedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   repository Repository         @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
-  issue      Issue?             @relation(fields: [issueId], references: [id], onDelete: SetNull)
+  issue      Issue?              @relation(fields: [issueId], references: [id], onDelete: SetNull)
   notes      ContributionNote[]
   activities Activity[]
 
   @@unique([repositoryId, externalId])
   @@index([repositoryId])
   @@index([issueId])
+  @@index([workflowStatus])
+  @@index([platformStatus])
 }
 
 model ContributionNote {
@@ -171,4 +204,40 @@ model Session {
   @@index([expire], map: "IDX_session_expire")
   @@map("session")
   @@ignore
+}
+
+
+model GitLabConnection {
+  id                    String   @id @default(uuid())
+  userId                String   @unique
+
+  gitlabUserId          String  @unique
+  username              String
+
+  accessTokenEncrypted  String   @db.Text
+  refreshTokenEncrypted String?  @db.Text
+
+  tokenExpiresAt        DateTime?
+  scopes                String[] @default([])
+
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
 }

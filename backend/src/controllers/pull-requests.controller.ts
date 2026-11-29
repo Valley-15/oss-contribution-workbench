@@ -1,85 +1,250 @@
 import type { Request, Response, NextFunction } from 'express';
+
 import { prisma } from '../lib/prisma.js';
+
+import {
+  fetchProviderPullRequest,
+  parsePullRequestUrl,
+} from '../services/pull-requests/index.js';
+
 import type {
-  CreatePullRequestInput,
-  UpdatePullRequestInput,
+  PullRequestPaginationInput,
+  UpdatePullRequestWorkflowInput,
 } from '../validation/pull-request.js';
 
+function isPrismaError(error: unknown, code: string): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === code
+  );
+}
+
+function getPullRequestError(error: unknown): {
+  status: number;
+  code: string;
+  message: string;
+} | null {
+  if (!(error instanceof Error)) {
+    return null;
+  }
+
+  switch (error.message) {
+    case 'INVALID_PULL_REQUEST_URL':
+      return {
+        status: 400,
+        code: 'INVALID_PULL_REQUEST_URL',
+        message: 'Please provide a valid GitHub or GitLab pull request URL.',
+      };
+
+    case 'UNSUPPORTED_PULL_REQUEST_PROVIDER':
+      return {
+        status: 400,
+        code: 'UNSUPPORTED_PULL_REQUEST_PROVIDER',
+        message: 'This pull request provider is not supported.',
+      };
+
+    case 'PROVIDER_PR_NOT_FOUND':
+      return {
+        status: 404,
+        code: 'PROVIDER_PR_NOT_FOUND',
+        message: 'The pull request could not be found.',
+      };
+
+    case 'GITLAB_AUTHENTICATION_FAILED':
+      return {
+        status: 401,
+        code: 'GITLAB_AUTHENTICATION_FAILED',
+        message: 'GitLab authentication failed. Please reconnect your account.',
+      };
+
+    case 'GITLAB_ACCESS_DENIED':
+      return {
+        status: 403,
+        code: 'GITLAB_ACCESS_DENIED',
+        message:
+          'Your connected GitLab account cannot access this merge request.',
+      };
+
+    case 'GITLAB account is not connected.':
+    case 'GitLab account is not connected.':
+      return {
+        status: 409,
+        code: 'GITLAB_NOT_CONNECTED',
+        message:
+          'Connect your GitLab account before tracking this merge request.',
+      };
+
+    case 'PROVIDER_RATE_LIMITED':
+      return {
+        status: 429,
+        code: 'PROVIDER_RATE_LIMITED',
+        message:
+          'The provider API rate limit has been reached. Please try again later.',
+      };
+
+    case 'PROVIDER_REVIEW_LIMIT_EXCEEDED':
+      return {
+        status: 502,
+        code: 'PROVIDER_REVIEW_LIMIT_EXCEEDED',
+        message: 'The provider returned too much review history to process.',
+      };
+
+    case 'INVALID_PROVIDER_RESPONSE':
+      return {
+        status: 502,
+        code: 'INVALID_PROVIDER_RESPONSE',
+        message: 'The provider returned an unexpected response.',
+      };
+
+    case 'PROVIDER_API_ERROR':
+      return {
+        status: 502,
+        code: 'PROVIDER_API_ERROR',
+        message:
+          'Unable to retrieve pull request information from the provider.',
+      };
+
+    default:
+      return null;
+  }
+}
+
+function sendPullRequestError(
+  error: unknown,
+  res: Response,
+  next: NextFunction,
+) {
+  const providerError = getPullRequestError(error);
+
+  if (providerError) {
+    res.status(providerError.status).json({
+      error: {
+        code: providerError.code,
+        message: providerError.message,
+      },
+    });
+    return;
+  }
+
+  next(error);
+}
+
+function getInitialWorkflowStatus(
+  platformStatus: 'OPEN' | 'CLOSED' | 'MERGED',
+): 'TODO' | 'CLOSED' | 'MERGED' {
+  if (platformStatus === 'MERGED') {
+    return 'MERGED';
+  }
+
+  if (platformStatus === 'CLOSED') {
+    return 'CLOSED';
+  }
+
+  return 'TODO';
+}
+
+// Track a pull request using its public provider URL.
 export async function createPullRequest(
   req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const repositoryId = req.params.repositoryId as string;
-    const { title, description, url, issueId, platformStatus, reviewStatus } =
-      req.body as CreatePullRequestInput;
+    const userId = req.session.userId as string;
+    const { url } = req.body as { url: string };
 
-    // Verify that the repository belongs to the authenticated user.
+    // Identify the provider and target repository.
+    const parsedUrl = parsePullRequestUrl(url);
+
+    // The target repository must already belong to this user.
     const repository = await prisma.repository.findFirst({
       where: {
-        id: repositoryId,
-        userId: req.session.userId,
+        userId,
+        platform: parsedUrl.platform,
+        fullName: {
+          equals: parsedUrl.repositoryFullName,
+          mode: 'insensitive',
+        },
       },
       select: {
         id: true,
+        fullName: true,
+        platform: true,
       },
     });
 
     if (!repository) {
       res.status(404).json({
         error: {
-          code: 'REPOSITORY_NOT_FOUND',
-          message: 'Repository not found',
+          code: 'REPOSITORY_NOT_TRACKED',
+          message:
+            'Track the target repository before tracking its pull request.',
         },
       });
       return;
     }
 
-    // If an issue was supplied, verify that it belongs to this repository.
-    if (issueId) {
-      const issue = await prisma.issue.findFirst({
-        where: {
-          id: issueId,
-          repositoryId: repository.id,
-        },
-        select: {
-          id: true,
+    // Fetch authoritative information from GitHub or GitLab.
+    const providerData = await fetchProviderPullRequest(parsedUrl, userId);
+
+    // Prevent duplicate tracking before attempting creation.
+    const existingPullRequest = await prisma.pullRequest.findFirst({
+      where: {
+        repositoryId: repository.id,
+        externalId: providerData.externalId,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (existingPullRequest) {
+      res.status(409).json({
+        error: {
+          code: 'PULL_REQUEST_ALREADY_TRACKED',
+          message: 'This pull request is already being tracked.',
         },
       });
-
-      if (!issue) {
-        res.status(404).json({
-          error: {
-            code: 'ISSUE_NOT_FOUND',
-            message: 'Issue not found in this repository',
-          },
-        });
-        return;
-      }
+      return;
     }
 
     const result = await prisma.$transaction(async (tx) => {
       const pullRequest = await tx.pullRequest.create({
         data: {
-          title,
-          description,
-          url,
-          issueId: issueId ?? null,
-          platformStatus,
-          reviewStatus,
           repositoryId: repository.id,
+          externalId: providerData.externalId,
+
+          title: providerData.title,
+          description: providerData.description,
+          url: providerData.url,
+
+          platformStatus: providerData.platformStatus,
+          reviewStatus: providerData.reviewStatus,
+          workflowStatus: getInitialWorkflowStatus(providerData.platformStatus),
+
+          authorLogin: providerData.authorLogin,
+          headRepositoryFullName: providerData.headRepositoryFullName,
+          headBranch: providerData.headBranch,
+          baseBranch: providerData.baseBranch,
+          isDraft: providerData.isDraft,
+
+          providerCreatedAt: providerData.providerCreatedAt,
+          providerUpdatedAt: providerData.providerUpdatedAt,
+          mergedAt: providerData.mergedAt,
+          closedAt: providerData.closedAt,
+          lastSyncedAt: new Date(),
         },
       });
 
       const activity = await tx.activity.create({
         data: {
-          userId: req.session.userId as string,
+          userId,
           repositoryId: repository.id,
-          issueId: issueId ?? null,
           pullRequestId: pullRequest.id,
           type: 'PULL_REQUEST_TRACKED',
-          description: `Started tracking pull request: ${title}`,
+          description: `Started tracking pull request: ${pullRequest.title}`,
         },
       });
 
@@ -87,55 +252,140 @@ export async function createPullRequest(
     });
 
     res.status(201).json({
-      message: 'Pull request created',
+      message: 'Pull request tracked successfully.',
       ...result,
     });
   } catch (error) {
-    next(error);
+    if (isPrismaError(error, 'P2002')) {
+      res.status(409).json({
+        error: {
+          code: 'PULL_REQUEST_ALREADY_TRACKED',
+          message: 'This pull request is already being tracked.',
+        },
+      });
+      return;
+    }
+
+    sendPullRequestError(error, res, next);
   }
 }
 
+// List pull requests, with optional filtering and pagination.
+// Also supports the existing repository detail endpoint.
 export async function getPullRequests(
   req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const repositoryId = req.params.repositoryId as string;
+    const userId = req.session.userId as string;
 
-    const pullRequests = await prisma.pullRequest.findMany({
-      where: {
-        repositoryId,
-        repository: {
-          userId: req.session.userId,
-        },
+    const query = (res.locals.validatedQuery ??
+      {}) as PullRequestPaginationInput;
+
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const skip = (page - 1) * limit;
+
+    const repositoryId =
+      query.repositoryId ?? (req.params.repositoryId as string | undefined);
+
+    const where = {
+      repository: {
+        userId,
       },
-      orderBy: {
-        createdAt: 'desc',
+      ...(repositoryId ? { repositoryId } : {}),
+      ...(query.platformStatus ? { platformStatus: query.platformStatus } : {}),
+      ...(query.reviewStatus ? { reviewStatus: query.reviewStatus } : {}),
+      ...(query.workflowStatus ? { workflowStatus: query.workflowStatus } : {}),
+      ...(query.search
+        ? {
+            OR: [
+              {
+                title: {
+                  contains: query.search,
+                  mode: 'insensitive' as const,
+                },
+              },
+              {
+                repository: {
+                  fullName: {
+                    contains: query.search,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+    };
+
+    const [pullRequests, total] = await prisma.$transaction([
+      prisma.pullRequest.findMany({
+        where,
+        include: {
+          repository: {
+            select: {
+              id: true,
+              name: true,
+              fullName: true,
+              platform: true,
+            },
+          },
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+        skip,
+        take: limit,
+      }),
+      prisma.pullRequest.count({ where }),
+    ]);
+
+    res.status(200).json({
+      pullRequests,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
       },
     });
-
-    res.status(200).json({ pullRequests });
   } catch (error) {
     next(error);
   }
 }
 
+// Retrieve one pull request belonging to the authenticated user.
 export async function getPullRequestById(
   req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const repositoryId = req.params.repositoryId as string;
+    const userId = req.session.userId as string;
     const pullRequestId = req.params.id as string;
 
     const pullRequest = await prisma.pullRequest.findFirst({
       where: {
         id: pullRequestId,
-        repositoryId,
         repository: {
-          userId: req.session.userId,
+          userId,
+        },
+      },
+      include: {
+        repository: {
+          select: {
+            id: true,
+            name: true,
+            fullName: true,
+            platform: true,
+          },
+        },
+        activities: {
+          orderBy: {
+            createdAt: 'desc',
+          },
         },
       },
     });
@@ -144,7 +394,7 @@ export async function getPullRequestById(
       res.status(404).json({
         error: {
           code: 'PULL_REQUEST_NOT_FOUND',
-          message: 'Pull request not found',
+          message: 'Pull request not found.',
         },
       });
       return;
@@ -156,33 +406,31 @@ export async function getPullRequestById(
   }
 }
 
-export async function updatePullRequest(
+// Update only the user's personal workflow status.
+export async function updatePullRequestWorkflow(
   req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const repositoryId = req.params.repositoryId as string;
+    const userId = req.session.userId as string;
     const pullRequestId = req.params.id as string;
-    const updateData = req.body as UpdatePullRequestInput;
 
-    // Verify that the PR belongs to the authenticated user.
+    const { workflowStatus } = req.body as UpdatePullRequestWorkflowInput;
+
     const existingPullRequest = await prisma.pullRequest.findFirst({
       where: {
         id: pullRequestId,
-        repositoryId,
         repository: {
-          userId: req.session.userId,
+          userId,
         },
       },
       select: {
         id: true,
-        title: true,
-        description: true,
-        url: true,
+        repositoryId: true,
         issueId: true,
-        platformStatus: true,
-        reviewStatus: true,
+        title: true,
+        workflowStatus: true,
       },
     });
 
@@ -190,33 +438,31 @@ export async function updatePullRequest(
       res.status(404).json({
         error: {
           code: 'PULL_REQUEST_NOT_FOUND',
-          message: 'Pull request not found',
+          message: 'Pull request not found.',
         },
       });
       return;
     }
 
-    // If issueId is being changed, verify the new relationship.
-    if (updateData.issueId) {
-      const issue = await prisma.issue.findFirst({
-        where: {
-          id: updateData.issueId,
-          repositoryId,
-        },
-        select: {
-          id: true,
+    if (
+      existingPullRequest.workflowStatus === 'MERGED' ||
+      existingPullRequest.workflowStatus === 'CLOSED'
+    ) {
+      res.status(409).json({
+        error: {
+          code: 'PULL_REQUEST_TERMINAL',
+          message:
+            'Merged or closed pull requests cannot have their workflow status changed.',
         },
       });
+      return;
+    }
 
-      if (!issue) {
-        res.status(404).json({
-          error: {
-            code: 'ISSUE_NOT_FOUND',
-            message: 'Issue not found in this repository',
-          },
-        });
-        return;
-      }
+    if (existingPullRequest.workflowStatus === workflowStatus) {
+      res.status(200).json({
+        message: 'Workflow status is already up to date.',
+      });
+      return;
     }
 
     const result = await prisma.$transaction(async (tx) => {
@@ -224,103 +470,27 @@ export async function updatePullRequest(
         where: {
           id: existingPullRequest.id,
         },
-        data: updateData,
+        data: {
+          workflowStatus,
+        },
       });
 
-      const activities = [];
+      const activity = await tx.activity.create({
+        data: {
+          userId,
+          repositoryId: existingPullRequest.repositoryId,
+          issueId: existingPullRequest.issueId,
+          pullRequestId: pullRequest.id,
+          type: 'PULL_REQUEST_WORKFLOW_UPDATED',
+          description: `Changed pull request workflow status to ${workflowStatus}`,
+        },
+      });
 
-      // Detect actual changes to PR details.
-      const changedFields: string[] = [];
-
-      if (
-        updateData.title !== undefined &&
-        updateData.title !== existingPullRequest.title
-      ) {
-        changedFields.push('title');
-      }
-
-      if (
-        updateData.description !== undefined &&
-        updateData.description !== existingPullRequest.description
-      ) {
-        changedFields.push('description');
-      }
-
-      if (
-        updateData.url !== undefined &&
-        updateData.url !== existingPullRequest.url
-      ) {
-        changedFields.push('URL');
-      }
-
-      if (
-        updateData.issueId !== undefined &&
-        updateData.issueId !== existingPullRequest.issueId
-      ) {
-        changedFields.push('issue association');
-      }
-
-      if (changedFields.length > 0) {
-        const activity = await tx.activity.create({
-          data: {
-            userId: req.session.userId as string,
-            repositoryId,
-            issueId: pullRequest.issueId,
-            pullRequestId: pullRequest.id,
-            type: 'PULL_REQUEST_UPDATED',
-            description: `Updated pull request ${changedFields.join(', ')}`,
-          },
-        });
-
-        activities.push(activity);
-      }
-
-      // Record an activity when the review status actually changes.
-      if (
-        updateData.reviewStatus !== undefined &&
-        updateData.reviewStatus !== existingPullRequest.reviewStatus
-      ) {
-        const activity = await tx.activity.create({
-          data: {
-            userId: req.session.userId as string,
-            repositoryId,
-            pullRequestId: pullRequest.id,
-            issueId: pullRequest.issueId,
-            type: 'PULL_REQUEST_REVIEWED',
-            description: `Pull request review status changed to ${pullRequest.reviewStatus}`,
-          },
-        });
-
-        activities.push(activity);
-      }
-
-      // Record an activity when the PR is newly merged.
-      if (
-        updateData.platformStatus === 'MERGED' &&
-        existingPullRequest.platformStatus !== 'MERGED'
-      ) {
-        const activity = await tx.activity.create({
-          data: {
-            userId: req.session.userId as string,
-            repositoryId,
-            pullRequestId: pullRequest.id,
-            issueId: pullRequest.issueId,
-            type: 'PULL_REQUEST_MERGED',
-            description: `Merged pull request: ${pullRequest.title}`,
-          },
-        });
-
-        activities.push(activity);
-      }
-
-      return {
-        pullRequest,
-        activities,
-      };
+      return { pullRequest, activity };
     });
 
     res.status(200).json({
-      message: 'Pull request updated',
+      message: 'Pull request workflow updated.',
       ...result,
     });
   } catch (error) {
@@ -328,21 +498,21 @@ export async function updatePullRequest(
   }
 }
 
+// Stop tracking a pull request without deleting it from the provider.
 export async function deletePullRequest(
   req: Request,
   res: Response,
   next: NextFunction,
 ) {
   try {
-    const repositoryId = req.params.repositoryId as string;
+    const userId = req.session.userId as string;
     const pullRequestId = req.params.id as string;
 
     const result = await prisma.pullRequest.deleteMany({
       where: {
         id: pullRequestId,
-        repositoryId,
         repository: {
-          userId: req.session.userId,
+          userId,
         },
       },
     });
@@ -351,7 +521,7 @@ export async function deletePullRequest(
       res.status(404).json({
         error: {
           code: 'PULL_REQUEST_NOT_FOUND',
-          message: 'Pull request not found',
+          message: 'Pull request not found.',
         },
       });
       return;

@@ -5,6 +5,7 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public readonly status: number,
+    public readonly retryAfter: number | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -54,7 +55,13 @@ async function apiRequest<T>(
       // Keep the default message if the response isn't JSON.
     }
 
-    throw new ApiError(message, response.status);
+    const retryAfterHeader = response.headers.get('Retry-After');
+
+    const retryAfter = retryAfterHeader
+      ? Math.max(0, Math.ceil(Number(retryAfterHeader)))
+      : null;
+
+    throw new ApiError(message, response.status, retryAfter);
   }
 
   // DELETE requests may return 204 No Content.

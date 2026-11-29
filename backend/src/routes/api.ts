@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getHealth } from '../controllers/health.controller.js';
 import { authenticate } from '../middleware/authenticate.js';
+
 import {
   createRepository,
   deleteRepository,
@@ -8,6 +9,7 @@ import {
   getRepositoryById,
   updateRepository,
 } from '../controllers/repositories.controller.js';
+
 import {
   getIssues,
   createIssue,
@@ -15,13 +17,15 @@ import {
   updateIssue,
   deleteIssue,
 } from '../controllers/issues.controller.js';
+
 import {
   createPullRequest,
   getPullRequests,
   getPullRequestById,
-  updatePullRequest,
+  updatePullRequestWorkflow,
   deletePullRequest,
 } from '../controllers/pull-requests.controller.js';
+
 import {
   createContribution,
   getContributions,
@@ -29,34 +33,41 @@ import {
   updateContribution,
   deleteContribution,
 } from '../controllers/contributions.controller.js';
+
 import {
   validateBody,
   validateParams,
   validateQuery,
 } from '../middleware/validate.js';
+
 import {
   createIssueSchema,
   issueIdSchema,
   issuePaginationSchema,
   updateIssueSchema,
 } from '../validation/issues.js';
+
 import {
   createRepositorySchema,
   repositoryIdSchema as repositoryRouteIdSchema,
   updateRepositorySchema,
   repositoryPaginationSchema,
 } from '../validation/repositories.js';
+
 import {
   createPullRequestSchema,
   pullRequestIdSchema,
   repositoryIdSchema as pullRequestRepositoryIdSchema,
-  updatePullRequestSchema,
+  pullRequestPaginationSchema,
+  updatePullRequestWorkflowSchema,
 } from '../validation/pull-request.js';
+
 import {
   createContributionSchema,
   updateContributionSchema,
   contributionIdSchema,
 } from '../validation/contributions.js';
+
 import {
   getActivities,
   getActivityById,
@@ -74,6 +85,7 @@ router.get('/health', getHealth);
 // All resource routes below require authentication.
 router.use(authenticate);
 
+// Repositories
 router.post(
   '/repositories',
   validateBody(createRepositorySchema),
@@ -104,6 +116,8 @@ router.get(
   validateQuery(repositoryPaginationSchema),
   getRepositories,
 );
+
+// Issues
 router.get('/issues', validateQuery(issuePaginationSchema), getIssues);
 
 router.get('/issues/:id', validateParams(issueIdSchema), getIssueById);
@@ -119,38 +133,47 @@ router.delete('/issues/:id', validateParams(issueIdSchema), deleteIssue);
 
 router.post('/issues', validateBody(createIssueSchema), createIssue);
 
+// Pull requests
 router.post(
-  '/repositories/:repositoryId/pull-requests',
-  validateParams(pullRequestRepositoryIdSchema),
+  '/pull-requests',
   validateBody(createPullRequestSchema),
   createPullRequest,
 );
 
 router.get(
-  '/repositories/:repositoryId/pull-requests',
-  validateParams(pullRequestRepositoryIdSchema),
+  '/pull-requests',
+  validateQuery(pullRequestPaginationSchema),
   getPullRequests,
 );
 
 router.get(
-  '/repositories/:repositoryId/pull-requests/:id',
-  validateParams(pullRequestRepositoryIdSchema.merge(pullRequestIdSchema)),
+  '/pull-requests/:id',
+  validateParams(pullRequestIdSchema),
   getPullRequestById,
 );
 
 router.patch(
-  '/repositories/:repositoryId/pull-requests/:id',
-  validateParams(pullRequestRepositoryIdSchema.merge(pullRequestIdSchema)),
-  validateBody(updatePullRequestSchema),
-  updatePullRequest,
+  '/pull-requests/:id/workflow',
+  validateParams(pullRequestIdSchema),
+  validateBody(updatePullRequestWorkflowSchema),
+  updatePullRequestWorkflow,
 );
 
 router.delete(
-  '/repositories/:repositoryId/pull-requests/:id',
-  validateParams(pullRequestRepositoryIdSchema.merge(pullRequestIdSchema)),
+  '/pull-requests/:id',
+  validateParams(pullRequestIdSchema),
   deletePullRequest,
 );
 
+// Repository-specific pull-request list endpoint.
+router.get(
+  '/repositories/:repositoryId/pull-requests',
+  validateParams(pullRequestRepositoryIdSchema),
+  validateQuery(pullRequestPaginationSchema),
+  getPullRequests,
+);
+
+// Contributions
 router.post(
   '/contributions',
   validateBody(createContributionSchema),
@@ -178,6 +201,7 @@ router.delete(
   deleteContribution,
 );
 
+// Activities
 router.get('/activities', getActivities);
 
 router.get(

@@ -151,7 +151,7 @@ function SectionHeading({
   count: number;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#c9ad7d]/80 px-5 py-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#c9ad7d]/80 px-4 py-3">
       <div>
         <h2 className="font-serif text-xl font-semibold text-[#493321]">
           {title}
@@ -161,7 +161,7 @@ function SectionHeading({
         </p>
       </div>
 
-      <span className="font-serif text-xs tabular-nums text-muted">
+      <span className="font-serif text-sm tabular-nums text-muted">
         {count} {count === 1 ? 'item' : 'items'}
       </span>
     </div>
@@ -173,6 +173,50 @@ function EmptySection({ message }: { message: string }) {
     <p className="px-5 py-8 text-center font-serif text-sm italic text-muted">
       {message}
     </p>
+  );
+}
+
+const ITEMS_PER_PAGE = 3;
+
+function SectionPagination({
+  page,
+  totalItems,
+  onPageChange,
+}: {
+  page: number;
+  totalItems: number;
+  onPageChange: (page: number) => void;
+}) {
+  const totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE);
+
+  if (totalPages <= 1) return null;
+
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-[#c9ad7d]/70 px-5 py-3">
+      <p className="font-serif text-sm tabular-nums text-muted">
+        Page {page} of {totalPages}
+      </p>
+
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => onPageChange(page - 1)}
+          className="min-h-9 rounded-md border border-[#c9ad7d] px-3 font-serif text-sm text-[#493321] transition-colors hover:bg-[#ead8b8]/70 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Previous
+        </button>
+
+        <button
+          type="button"
+          disabled={page >= totalPages}
+          onClick={() => onPageChange(page + 1)}
+          className="min-h-9 rounded-md border border-[#c9ad7d] px-3 font-serif text-sm text-[#493321] transition-colors hover:bg-[#ead8b8]/70 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Next
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -191,7 +235,7 @@ function StatusLabel({ value }: { value: string }) {
   };
 
   return (
-    <span className="inline-flex rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2.5 py-1 font-serif text-[10px] text-muted">
+    <span className="inline-flex rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2.5 py-1 font-serif text-xs text-muted">
       {labels[value] ?? value.replaceAll('_', ' ')}
     </span>
   );
@@ -211,6 +255,11 @@ export default function RepositoryDetailsPage() {
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
+
+  const [issuePage, setIssuePage] = useState(1);
+  const [pullRequestPage, setPullRequestPage] = useState(1);
+  const [notePage, setNotePage] = useState(1);
+  const [activityPage, setActivityPage] = useState(1);
 
   useEffect(() => {
     let active = true;
@@ -377,6 +426,26 @@ export default function RepositoryDetailsPage() {
     (pullRequest) => pullRequest.platformStatus === 'OPEN',
   ).length;
 
+  const paginatedIssues = issues.slice(
+    (issuePage - 1) * ITEMS_PER_PAGE,
+    issuePage * ITEMS_PER_PAGE,
+  );
+
+  const paginatedPullRequests = pullRequests.slice(
+    (pullRequestPage - 1) * ITEMS_PER_PAGE,
+    pullRequestPage * ITEMS_PER_PAGE,
+  );
+
+  const paginatedNotes = notes.slice(
+    (notePage - 1) * ITEMS_PER_PAGE,
+    notePage * ITEMS_PER_PAGE,
+  );
+
+  const paginatedActivities = activities.slice(
+    (activityPage - 1) * ITEMS_PER_PAGE,
+    activityPage * ITEMS_PER_PAGE,
+  );
+
   return (
     <div className="mx-auto max-w-[1200px] px-6 py-9 md:px-10 md:py-11">
       <Link
@@ -389,7 +458,7 @@ export default function RepositoryDetailsPage() {
 
       <section className="mt-7 flex flex-wrap items-start justify-between gap-5">
         <div className="min-w-0">
-          <p className="font-serif text-[11px] font-medium uppercase tracking-[0.13em] text-muted">
+          <p className="font-serif text-xs font-medium uppercase tracking-[0.13em] text-muted">
             Your tracking workspace
           </p>
 
@@ -406,12 +475,12 @@ export default function RepositoryDetailsPage() {
           </p>
 
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <span className="rounded-sm border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2 py-1 font-serif text-[10px] text-muted">
+            <span className="rounded-sm border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2 py-1 font-serif text-xs text-muted">
               {repository.platform === 'GITHUB' ? 'GitHub' : 'GitLab'}
             </span>
 
             {repository.defaultBranch && (
-              <span className="font-serif text-xs text-muted">
+              <span className="font-serif text-sm text-muted">
                 Default branch: {repository.defaultBranch}
               </span>
             )}
@@ -447,7 +516,7 @@ export default function RepositoryDetailsPage() {
         <div
           className="rounded-xl border border-[#c49b5e] p-5 shadow-[0_2px_7px_rgba(81,51,21,0.09)] md:p-6"
           style={{
-            backgroundImage: "url('/artwork/parchment-texture.png')",
+            backgroundImage: "url('/artwork/parchment-light.png')",
             backgroundSize: 'cover',
             backgroundPosition: 'center',
           }}
@@ -469,27 +538,39 @@ export default function RepositoryDetailsPage() {
             ].map((item) => (
               <div
                 key={item.label}
-                className="rounded-lg border border-[#c9ad7d]/80 bg-[#fff4df]/50 p-4"
+                className="rounded-lg border border-[#c9ad7d] p-4 shadow-sm"
+                style={{
+                  backgroundImage: "url('/artwork/parchment-light.png')",
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                }}
               >
                 <p className="font-serif text-2xl font-semibold tabular-nums text-[#493321]">
                   {item.value}
                 </p>
-                <p className="mt-1 font-serif text-xs text-muted">
+                <p className="mt-1 font-serif text-[13px] text-muted">
                   {item.label}
                 </p>
               </div>
             ))}
           </div>
 
-          <p className="mt-4 font-serif text-xs text-muted">
+          <p className="mt-4 font-serif text-sm text-muted">
             {completedIssues} {completedIssues === 1 ? 'issue' : 'issues'}{' '}
             completed
           </p>
         </div>
       </section>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <section className="overflow-hidden rounded-xl border border-[#c49b5e] bg-[#fff4df]/30">
+      <div className="mt-8 grid grid-cols-1 gap-5">
+        <section
+          className="overflow-hidden rounded-xl border border-[#c49b5e] shadow-[0_2px_5px_rgba(81,51,21,0.06)]"
+          style={{
+            backgroundImage: "url('/artwork/parchment-light.png')",
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+        >
           <SectionHeading
             title="Tracked issues"
             description="Issues you're personally managing"
@@ -499,35 +580,50 @@ export default function RepositoryDetailsPage() {
           {issues.length === 0 ? (
             <EmptySection message="No issues are being tracked for this repository yet." />
           ) : (
-            <ul className="divide-y divide-[#c9ad7d]/70">
-              {issues.map((issue) => (
-                <li key={issue.id} className="px-5 py-4">
-                  <div className="flex items-start gap-3">
-                    <CircleDot size={17} className="mt-1 shrink-0 text-muted" />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-serif text-sm font-semibold text-[#493321]">
-                        {issue.title}
-                      </p>
-                      {issue.description && (
-                        <p className="mt-1 line-clamp-2 font-serif text-xs leading-5 text-muted">
-                          {issue.description}
+            <>
+              <ul className="divide-y divide-[#c9ad7d]/70">
+                {paginatedIssues.map((issue) => (
+                  <li key={issue.id} className="px-4 py-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <CircleDot
+                        size={16}
+                        className="mt-0.5 shrink-0 text-muted"
+                      />
+
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 font-serif text-sm font-semibold leading-5 text-[#493321]">
+                          {issue.title}
                         </p>
-                      )}
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <StatusLabel value={issue.personalStatus} />
-                        <span className="font-serif text-[10px] text-muted-soft">
-                          Added {formatDate(issue.createdAt)}
-                        </span>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <StatusLabel value={issue.personalStatus} />
+
+                          <span className="mt-2 font-serif text-xs text-muted-soft">
+                            Added {formatDate(issue.createdAt)}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+              <SectionPagination
+                page={issuePage}
+                totalItems={issues.length}
+                onPageChange={setIssuePage}
+              />
+            </>
           )}
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-[#c49b5e] bg-[#fff4df]/30">
+        <section
+          className="overflow-hidden rounded-xl border border-[#c49b5e] shadow-[0_2px_5px_rgba(81,51,21,0.06)]"
+          style={{
+            backgroundImage: "url('/artwork/parchment-light.png')",
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+        >
           <SectionHeading
             title="Pull requests"
             description="Contributions you're managing"
@@ -537,38 +633,50 @@ export default function RepositoryDetailsPage() {
           {pullRequests.length === 0 ? (
             <EmptySection message="No pull requests are being tracked for this repository yet." />
           ) : (
-            <ul className="divide-y divide-[#c9ad7d]/70">
-              {pullRequests.map((pullRequest) => (
-                <li key={pullRequest.id} className="px-5 py-4">
-                  <div className="flex items-start gap-3">
-                    <GitPullRequest
-                      size={17}
-                      className="mt-1 shrink-0 text-muted"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-serif text-sm font-semibold text-[#493321]">
-                        {pullRequest.title}
-                      </p>
-                      {pullRequest.description && (
-                        <p className="mt-1 line-clamp-2 font-serif text-xs leading-5 text-muted">
-                          {pullRequest.description}
+            <>
+              <ul className="divide-y divide-[#c9ad7d]/70">
+                {paginatedPullRequests.map((pullRequest) => (
+                  <li key={pullRequest.id} className="px-4 py-2.5">
+                    <div className="flex items-start gap-2.5">
+                      <GitPullRequest
+                        size={16}
+                        className="mt-0.5 shrink-0 text-muted"
+                      />
+
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-2 font-serif text-sm font-semibold leading-5 text-[#493321]">
+                          {pullRequest.title}
                         </p>
-                      )}
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        {pullRequest.platformStatus && (
-                          <StatusLabel value={pullRequest.platformStatus} />
-                        )}
-                        <StatusLabel value={pullRequest.reviewStatus} />
+
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          {pullRequest.platformStatus && (
+                            <StatusLabel value={pullRequest.platformStatus} />
+                          )}
+
+                          <StatusLabel value={pullRequest.reviewStatus} />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                  </li>
+                ))}
+              </ul>
+              <SectionPagination
+                page={pullRequestPage}
+                totalItems={pullRequests.length}
+                onPageChange={setPullRequestPage}
+              />
+            </>
           )}
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-[#c49b5e] bg-[#fff4df]/30">
+        <section
+          className="overflow-hidden rounded-xl border border-[#c49b5e] shadow-[0_2px_5px_rgba(81,51,21,0.06)]"
+          style={{
+            backgroundImage: "url('/artwork/parchment-light.png')",
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+        >
           <SectionHeading
             title="Contribution notes"
             description="Your personal records and learning"
@@ -578,28 +686,48 @@ export default function RepositoryDetailsPage() {
           {notes.length === 0 ? (
             <EmptySection message="No contribution notes have been added for this repository yet." />
           ) : (
-            <ul className="divide-y divide-[#c9ad7d]/70">
-              {notes.map((note) => (
-                <li key={note.id} className="flex gap-3 px-5 py-4">
-                  <NotebookPen size={17} className="mt-1 shrink-0 text-muted" />
-                  <div className="min-w-0">
-                    <p className="font-serif text-sm font-semibold text-[#493321]">
-                      {note.title}
-                    </p>
-                    <p className="mt-1 line-clamp-3 whitespace-pre-wrap font-serif text-xs leading-5 text-muted">
-                      {note.content}
-                    </p>
-                    <p className="mt-2 font-serif text-[10px] text-muted-soft">
-                      {formatDate(note.createdAt)}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-[#c9ad7d]/70">
+                {paginatedNotes.map((note) => (
+                  <li key={note.id} className="flex gap-2.5 px-4 py-2.5">
+                    <NotebookPen
+                      size={16}
+                      className="mt-0.5 shrink-0 text-muted"
+                    />
+
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-1 font-serif text-sm font-semibold leading-5 text-[#493321]">
+                        {note.title}
+                      </p>
+
+                      <p className="mt-1 line-clamp-2 whitespace-pre-wrap font-serif text-sm leading-5 text-muted">
+                        {note.content}
+                      </p>
+
+                      <p className="mt-1.5 font-serif text-[10px] text-muted-soft">
+                        {formatDate(note.createdAt)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <SectionPagination
+                page={notePage}
+                totalItems={notes.length}
+                onPageChange={setNotePage}
+              />
+            </>
           )}
         </section>
 
-        <section className="overflow-hidden rounded-xl border border-[#c49b5e] bg-[#fff4df]/30">
+        <section
+          className="overflow-hidden rounded-xl border border-[#c49b5e] shadow-[0_2px_5px_rgba(81,51,21,0.06)]"
+          style={{
+            backgroundImage: "url('/artwork/parchment-light.png')",
+            backgroundSize: 'cover',
+            backgroundPosition: 'center',
+          }}
+        >
           <SectionHeading
             title="Recent activity"
             description="A record of your work in this repository"
@@ -609,24 +737,33 @@ export default function RepositoryDetailsPage() {
           {activities.length === 0 ? (
             <EmptySection message="No activity has been recorded for this repository yet." />
           ) : (
-            <ul className="divide-y divide-[#c9ad7d]/70">
-              {activities.slice(0, 8).map((activity) => (
-                <li key={activity.id} className="flex gap-3 px-5 py-4">
-                  <ActivityIcon
-                    size={17}
-                    className="mt-1 shrink-0 text-muted"
-                  />
-                  <div className="min-w-0">
-                    <p className="font-serif text-sm text-[#493321]">
-                      {activity.description}
-                    </p>
-                    <p className="mt-1 font-serif text-[10px] text-muted-soft">
-                      {formatDate(activity.createdAt)}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="divide-y divide-[#c9ad7d]/70">
+                {paginatedActivities.map((activity) => (
+                  <li key={activity.id} className="flex gap-2.5 px-4 py-2.5">
+                    <ActivityIcon
+                      size={16}
+                      className="mt-0.5 shrink-0 text-muted"
+                    />
+
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 font-serif text-sm leading-5 text-[#493321]">
+                        {activity.description}
+                      </p>
+
+                      <p className="mt-1.5 font-serif text-xs text-muted-soft">
+                        {formatDate(activity.createdAt)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <SectionPagination
+                page={activityPage}
+                totalItems={activities.length}
+                onPageChange={setActivityPage}
+              />
+            </>
           )}
         </section>
       </div>
