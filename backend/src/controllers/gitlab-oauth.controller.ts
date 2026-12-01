@@ -36,13 +36,38 @@ function clearOAuthSession(req: Request): void {
   delete req.session.gitlabOAuthStartedAt;
 }
 
-function isPrismaUniqueConstraintError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === 'P2002'
-  );
+function redirectToSettings(res: Response, status: string): void {
+  const frontendUrl = process.env.FRONTEND_URL;
+
+  if (!frontendUrl) {
+    throw new Error('FRONTEND_URL is not configured.');
+  }
+
+  const url = new URL('/settings', frontendUrl);
+  url.searchParams.set('gitlab', status);
+
+  res.redirect(url.toString());
+}
+
+function isGitLabAccountAlreadyLinkedError(error: unknown): boolean {
+  if (
+    typeof error !== 'object' ||
+    error === null ||
+    !('code' in error) ||
+    error.code !== 'P2002' ||
+    !('meta' in error) ||
+    typeof error.meta !== 'object' ||
+    error.meta === null ||
+    !('target' in error.meta)
+  ) {
+    return false;
+  }
+
+  const target = error.meta.target;
+
+  return Array.isArray(target)
+    ? target.includes('gitlabUserId')
+    : typeof target === 'string' && target.includes('gitlabUserId');
 }
 
 export async function connectGitLab(
@@ -58,7 +83,7 @@ export async function connectGitLab(
     req.session.gitlabOAuthCodeVerifier = codeVerifier;
     req.session.gitlabOAuthStartedAt = Date.now();
 
-    // Save the session before redirecting to GitLab.
+    // Persist the OAuth session before redirecting to GitLab.
     await saveSession(req);
 
     const authorizationUrl = createGitLabAuthorizationUrl(state, codeVerifier);
@@ -79,37 +104,21 @@ export async function handleGitLabOAuthCallback(
     const returnedState = getQueryString(req.query.state);
     const oauthError = getQueryString(req.query.error);
 
-    if (oauthError) {
-      clearOAuthSession(req);
-      await saveSession(req);
-
-      res.status(400).json({
-        error: {
-          code: 'GITLAB_OAUTH_DENIED',
-          message: 'GitLab authorization was not completed.',
-        },
-      });
-      return;
-    }
-
     const expectedState = req.session.gitlabOAuthState;
     const codeVerifier = req.session.gitlabOAuthCodeVerifier;
     const startedAt = req.session.gitlabOAuthStartedAt;
 
     if (
       !req.session.userId ||
-      !code ||
       !returnedState ||
       !expectedState ||
       !codeVerifier ||
       !startedAt
     ) {
-      res.status(400).json({
-        error: {
-          code: 'INVALID_OAUTH_CALLBACK',
-          message: 'The GitLab authorization session is missing or invalid.',
-        },
-      });
+      clearOAuthSession(req);
+      await saveSession(req);
+
+      redirectToSettings(res, 'invalid');
       return;
     }
 
@@ -121,12 +130,7 @@ export async function handleGitLabOAuthCallback(
       clearOAuthSession(req);
       await saveSession(req);
 
-      res.status(400).json({
-        error: {
-          code: 'INVALID_OAUTH_STATE',
-          message: 'GitLab authorization state verification failed.',
-        },
-      });
+      redirectToSettings(res, 'invalid');
       return;
     }
 
@@ -137,19 +141,23 @@ export async function handleGitLabOAuthCallback(
       clearOAuthSession(req);
       await saveSession(req);
 
-      res.status(400).json({
-        error: {
-          code: 'OAUTH_SESSION_EXPIRED',
-          message:
-            'The GitLab authorization session has expired. Please try again.',
-        },
-      });
+      redirectToSettings(res, 'expired');
       return;
     }
 
-    // OAuth state is single-use. Clear it before exchanging the code.
+    // OAuth state is single-use. Clear it before processing the response.
     clearOAuthSession(req);
     await saveSession(req);
+
+    if (oauthError) {
+      redirectToSettings(res, 'denied');
+      return;
+    }
+
+    if (!code) {
+      redirectToSettings(res, 'invalid');
+      return;
+    }
 
     const tokens = await exchangeGitLabAuthorizationCode(code, codeVerifier);
 
@@ -178,23 +186,10 @@ export async function handleGitLabOAuthCallback(
       },
     });
 
-    res.status(200).json({
-      message: 'GitLab account connected successfully.',
-      connection: {
-        gitlabUserId: String(profile.id),
-        username: profile.username,
-        scopes: tokens.scopes,
-      },
-    });
+    redirectToSettings(res, 'connected');
   } catch (error) {
-    if (isPrismaUniqueConstraintError(error)) {
-      res.status(409).json({
-        error: {
-          code: 'GITLAB_ACCOUNT_ALREADY_LINKED',
-          message:
-            'This GitLab account is already connected to another Workbench account.',
-        },
-      });
+    if (isGitLabAccountAlreadyLinkedError(error)) {
+      redirectToSettings(res, 'already_linked');
       return;
     }
 

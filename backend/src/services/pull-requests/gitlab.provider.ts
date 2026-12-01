@@ -119,6 +119,9 @@ function isGitLabMergeRequest(value: unknown): value is GitLabMergeRequest {
     ['opened', 'closed', 'locked', 'merged'].includes(String(value.state)) &&
     typeof value.created_at === 'string' &&
     typeof value.updated_at === 'string' &&
+    (value.draft === undefined || typeof value.draft === 'boolean') &&
+    (value.work_in_progress === undefined ||
+      typeof value.work_in_progress === 'boolean') &&
     (typeof value.closed_at === 'string' || value.closed_at === null) &&
     (typeof value.merged_at === 'string' || value.merged_at === null) &&
     (value.author === null ||

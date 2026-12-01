@@ -257,10 +257,12 @@ export default function SettingsPage() {
         setGitlab(gitlabResponse);
         setGithub(githubResponse);
 
-        // Handle the result of the GitHub OAuth callback.
+        // Handle GitHub and GitLab OAuth callback results.
         const parameters = new URLSearchParams(window.location.search);
         const githubResult = parameters.get('github');
+        const gitlabResult = parameters.get('gitlab');
 
+        // Handle GitHub callback.
         switch (githubResult) {
           case 'connected':
             setGithubSuccess(
@@ -294,9 +296,44 @@ export default function SettingsPage() {
             break;
         }
 
-        // Remove the callback parameter from the address bar.
-        if (githubResult) {
+        // Handle GitLab callback.
+        switch (gitlabResult) {
+          case 'connected':
+            setGitlabSuccess(
+              'Your GitLab account has been connected successfully.',
+            );
+            break;
+
+          case 'denied':
+            setGitlabError('GitLab authorization was cancelled.');
+            break;
+
+          case 'invalid':
+            setGitlabError(
+              'GitLab authorization could not be verified. Please try again.',
+            );
+            break;
+
+          case 'expired':
+            setGitlabError(
+              'Your GitLab authorization session expired. Please connect again.',
+            );
+            break;
+
+          case 'already_linked':
+            setGitlabError(
+              'This GitLab account is already connected to another Workbench account.',
+            );
+            break;
+
+          default:
+            break;
+        }
+
+        // Remove both OAuth callback parameters from the address bar.
+        if (githubResult || gitlabResult) {
           parameters.delete('github');
+          parameters.delete('gitlab');
 
           const remainingQuery = parameters.toString();
           const cleanUrl =

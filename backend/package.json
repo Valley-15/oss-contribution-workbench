@@ -8,7 +8,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "lint": "eslint .",
-    "test": "tsx --test src/services/__tests__/github-api.service.test.ts",
+    "test": "tsx --test src/services/__tests__/github-api.service.test.ts src/services/__tests__/gitlab-oauth.service.test.ts src/services/__tests__/gitlab-token.service.test.ts src/services/__tests__/gitlab.provider.test.ts",
     "test:email": "tsx src/scripts/test-email.ts"
   },
   "keywords": [],
