@@ -5,10 +5,14 @@ const IV_LENGTH = 12;
 const AUTH_TAG_LENGTH = 16;
 const KEY_LENGTH = 32;
 
-// Identifies the encryption format and prevents tokens encrypted
-// for another purpose from being accepted accidentally.
 const ENCRYPTION_VERSION = 'v1';
-const ADDITIONAL_DATA = Buffer.from('oss-workbench:gitlab-oauth:v1');
+
+export type OAuthProvider = 'GITLAB' | 'GITHUB';
+
+const ADDITIONAL_DATA: Record<OAuthProvider, Buffer> = {
+  GITLAB: Buffer.from('oss-workbench:gitlab-oauth:v1'),
+  GITHUB: Buffer.from('oss-workbench:github-oauth:v1'),
+};
 
 function getEncryptionKey(): Buffer {
   const encodedKey = process.env.OAUTH_ENCRYPTION_KEY;
@@ -28,7 +32,10 @@ function getEncryptionKey(): Buffer {
   return key;
 }
 
-export function encryptOAuthToken(token: string): string {
+export function encryptOAuthToken(
+  token: string,
+  provider: OAuthProvider = 'GITLAB',
+): string {
   if (!token) {
     throw new Error('Cannot encrypt an empty OAuth token.');
   }
@@ -40,7 +47,7 @@ export function encryptOAuthToken(token: string): string {
     authTagLength: AUTH_TAG_LENGTH,
   });
 
-  cipher.setAAD(ADDITIONAL_DATA);
+  cipher.setAAD(ADDITIONAL_DATA[provider]);
 
   const encrypted = Buffer.concat([
     cipher.update(token, 'utf8'),
@@ -58,7 +65,10 @@ export function encryptOAuthToken(token: string): string {
   ].join('.');
 }
 
-export function decryptOAuthToken(encryptedToken: string): string {
+export function decryptOAuthToken(
+  encryptedToken: string,
+  provider: OAuthProvider = 'GITLAB',
+): string {
   const parts = encryptedToken.split('.');
 
   if (parts.length !== 4 || parts[0] !== ENCRYPTION_VERSION) {
@@ -95,7 +105,7 @@ export function decryptOAuthToken(encryptedToken: string): string {
     authTagLength: AUTH_TAG_LENGTH,
   });
 
-  decipher.setAAD(ADDITIONAL_DATA);
+  decipher.setAAD(ADDITIONAL_DATA[provider]);
   decipher.setAuthTag(authTag);
 
   try {

@@ -24,6 +24,12 @@ import {
   getGitLabConnection,
   disconnectGitLab,
 } from '../controllers/gitlab-oauth.controller.js';
+import {
+  connectGitHub,
+  handleGitHubOAuthCallback,
+  getGitHubConnection,
+  disconnectGitHub,
+} from '../controllers/github-oauth.controller.js';
 
 import { authenticate } from '../middleware/authenticate.js';
 import { validateBody } from '../middleware/validate.js';
@@ -111,5 +117,11 @@ router.get('/gitlab/callback', handleGitLabOAuthCallback);
 
 router.get('/gitlab', authenticate, getGitLabConnection);
 router.delete('/gitlab', authenticate, disconnectGitLab);
+
+// Github OAuth
+router.get('/github/connect', authenticate, connectGitHub);
+router.get('/github/callback', handleGitHubOAuthCallback);
+router.get('/github', authenticate, getGitHubConnection);
+router.delete('/github', authenticate, disconnectGitHub);
 
 export default router;

@@ -4,6 +4,7 @@ import type {
   PullRequestProviderAdapter,
   PullRequestReviewStatus,
 } from './types.js';
+import { getValidGitHubAccessToken } from '../github-token.service.js';
 
 const GITHUB_API_BASE = 'https://api.github.com';
 
@@ -110,12 +111,18 @@ function calculateReviewStatus(
   return 'PENDING';
 }
 
-async function fetchGitHubJson(url: string): Promise<unknown> {
+async function fetchGitHubJson(
+  url: string,
+  accessToken: string,
+): Promise<unknown> {
   let response: Response;
 
   try {
     response = await fetch(url, {
-      headers: GITHUB_HEADERS,
+      headers: {
+        ...GITHUB_HEADERS,
+        Authorization: `Bearer ${accessToken}`,
+      },
       signal: AbortSignal.timeout(15000),
     });
   } catch {
@@ -124,6 +131,18 @@ async function fetchGitHubJson(url: string): Promise<unknown> {
 
   if (response.status === 404) {
     throw new Error('PROVIDER_PR_NOT_FOUND');
+  }
+
+  if (response.status === 401) {
+    throw new Error('GITHUB_AUTHENTICATION_FAILED');
+  }
+
+  if (response.status === 403) {
+    throw new Error('GITHUB_ACCESS_DENIED');
+  }
+
+  if (response.status === 429) {
+    throw new Error('PROVIDER_RATE_LIMITED');
   }
 
   if (!response.ok) {
@@ -198,6 +217,7 @@ async function fetchAllGitHubReviews(
   owner: string,
   repository: string,
   pullRequestNumber: string,
+  accessToken: string,
 ): Promise<GitHubReview[]> {
   const reviews: GitHubReview[] = [];
 
@@ -208,7 +228,7 @@ async function fetchAllGitHubReviews(
       `/${encodeURIComponent(repository)}/pulls/${pullRequestNumber}/reviews` +
       `?per_page=100&page=${page}`;
 
-    const response = await fetchGitHubJson(url);
+    const response = await fetchGitHubJson(url, accessToken);
     const pageReviews = parseGitHubReviews(response);
 
     reviews.push(...pageReviews);
@@ -224,7 +244,7 @@ async function fetchAllGitHubReviews(
 export const githubProvider: PullRequestProviderAdapter = {
   async fetchPullRequest(
     parsedUrl: ParsedPullRequestUrl,
-    _userId: string,
+    userId: string,
   ): Promise<ProviderPullRequest> {
     const [owner, repository] = parsedUrl.repositoryFullName.split('/');
 
@@ -237,6 +257,8 @@ export const githubProvider: PullRequestProviderAdapter = {
       throw new Error('INVALID_PULL_REQUEST_URL');
     }
 
+    const accessToken = await getValidGitHubAccessToken(userId);
+
     const encodedOwner = encodeURIComponent(owner);
     const encodedRepository = encodeURIComponent(repository);
 
@@ -244,7 +266,7 @@ export const githubProvider: PullRequestProviderAdapter = {
       `${GITHUB_API_BASE}/repos/${encodedOwner}/${encodedRepository}` +
       `/pulls/${parsedUrl.externalId}`;
 
-    const pullRequestData = await fetchGitHubJson(pullRequestUrl);
+    const pullRequestData = await fetchGitHubJson(pullRequestUrl, accessToken);
 
     if (!isGitHubPullRequest(pullRequestData)) {
       throw new Error('INVALID_PROVIDER_RESPONSE');
@@ -255,6 +277,7 @@ export const githubProvider: PullRequestProviderAdapter = {
       owner,
       repository,
       parsedUrl.externalId,
+      accessToken,
     );
 
     const platformStatus =

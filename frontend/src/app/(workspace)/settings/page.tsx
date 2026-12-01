@@ -64,13 +64,27 @@ type GitLabConnection = {
   updatedAt: string;
 };
 
-type CurrentUserResponse = {
-  user: User;
-};
-
 type GitLabConnectionResponse = {
   connected: boolean;
   connection: GitLabConnection | null;
+};
+
+type GitHubConnection = {
+  githubUserId: string;
+  username: string;
+  scopes: string[];
+  tokenExpiresAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type GitHubConnectionResponse = {
+  connected: boolean;
+  connection: GitHubConnection | null;
+};
+
+type CurrentUserResponse = {
+  user: User;
 };
 
 type GoogleConnectionResponse = {
@@ -163,6 +177,17 @@ export default function SettingsPage() {
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const [gitlab, setGitlab] = useState<GitLabConnectionResponse | null>(null);
+  const [github, setGithub] = useState<GitHubConnectionResponse | null>(null);
+
+  const [isDisconnectingGitHub, setIsDisconnectingGitHub] = useState(false);
+
+  const [
+    showDisconnectGitHubConfirmation,
+    setShowDisconnectGitHubConfirmation,
+  ] = useState(false);
+
+  const [githubError, setGithubError] = useState('');
+  const [githubSuccess, setGithubSuccess] = useState('');
 
   const [google, setGoogle] = useState<GoogleConnectionResponse | null>(null);
 
@@ -217,10 +242,11 @@ export default function SettingsPage() {
 
     async function fetchSettings() {
       try {
-        const [userResponse, gitlabResponse, googleResponse] =
+        const [userResponse, gitlabResponse, githubResponse, googleResponse] =
           await Promise.all([
             apiGet<CurrentUserResponse>('/auth/me'),
             apiGet<GitLabConnectionResponse>('/auth/gitlab'),
+            apiGet<GitHubConnectionResponse>('/auth/github'),
             apiGet<GoogleConnectionResponse>('/auth/google/connection'),
           ]);
 
@@ -229,6 +255,58 @@ export default function SettingsPage() {
         setUser(userResponse.user);
         setEditedName(userResponse.user.name);
         setGitlab(gitlabResponse);
+        setGithub(githubResponse);
+
+        // Handle the result of the GitHub OAuth callback.
+        const parameters = new URLSearchParams(window.location.search);
+        const githubResult = parameters.get('github');
+
+        switch (githubResult) {
+          case 'connected':
+            setGithubSuccess(
+              'Your GitHub account has been connected successfully.',
+            );
+            break;
+
+          case 'denied':
+            setGithubError('GitHub authorization was cancelled.');
+            break;
+
+          case 'invalid':
+            setGithubError(
+              'GitHub authorization could not be verified. Please try again.',
+            );
+            break;
+
+          case 'expired':
+            setGithubError(
+              'Your GitHub authorization session expired. Please connect again.',
+            );
+            break;
+
+          case 'already_linked':
+            setGithubError(
+              'This GitHub account is already connected to another Workbench account.',
+            );
+            break;
+
+          default:
+            break;
+        }
+
+        // Remove the callback parameter from the address bar.
+        if (githubResult) {
+          parameters.delete('github');
+
+          const remainingQuery = parameters.toString();
+          const cleanUrl =
+            window.location.pathname +
+            (remainingQuery ? `?${remainingQuery}` : '') +
+            window.location.hash;
+
+          window.history.replaceState(window.history.state, '', cleanUrl);
+        }
+
         setGoogle(googleResponse);
         setPageError('');
       } catch (error) {
@@ -394,6 +472,16 @@ export default function SettingsPage() {
     );
   }
 
+  // Start GitHub OAuth authorization.
+  function handleGitHubConnect() {
+    // A full-page redirect is required to start the GitHub OAuth flow.
+    // This URL points to our backend, not an internal Next.js page.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(
+      `${API_BASE_URL.replace(/\/$/, '')}/auth/github/connect`,
+    );
+  }
+
   // Disconnect the user's GitLab account.
   async function handleGitLabDisconnect() {
     setIsDisconnecting(true);
@@ -415,6 +503,30 @@ export default function SettingsPage() {
       setGitlabError(getErrorMessage(error));
     } finally {
       setIsDisconnecting(false);
+    }
+  }
+
+  // Disconnect the user's GitHub account.
+  async function handleGitHubDisconnect() {
+    setIsDisconnectingGitHub(true);
+    setGithubError('');
+    setGithubSuccess('');
+
+    try {
+      await apiDelete('/auth/github');
+
+      setGithub({
+        connected: false,
+        connection: null,
+      });
+
+      setShowDisconnectGitHubConfirmation(false);
+
+      setGithubSuccess('Your GitHub account has been disconnected.');
+    } catch (error) {
+      setGithubError(getErrorMessage(error));
+    } finally {
+      setIsDisconnectingGitHub(false);
     }
   }
 
@@ -829,7 +941,7 @@ export default function SettingsPage() {
                 className="rounded-lg border border-[#c9ad7d]/80 p-4 shadow-[0_1px_3px_rgba(81,51,21,0.06)] md:p-5"
                 style={parchmentStyle}
               >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#c9ad7d]/80 bg-[#fffaf0]/60">
                     <Image
                       src="/icons/github.png"
@@ -847,28 +959,201 @@ export default function SettingsPage() {
                       </h3>
 
                       <span className="rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2.5 py-1 font-serif text-xs text-muted">
-                        Public API
+                        OAuth 2.0
                       </span>
                     </div>
 
                     <p className="mt-2 font-serif text-sm leading-6 text-muted">
-                      Workbench retrieves publicly available GitHub repository,
-                      issue and pull request information through the GitHub API.
+                      Connect your GitHub account to authorize Workbench to
+                      access your GitHub contributions and account information.
                     </p>
+
+                    {github?.connected && github.connection && (
+                      <div
+                        className="mt-4 rounded-lg border border-[#c9ad7d]/80 p-3 shadow-[0_1px_3px_rgba(81,51,21,0.06)]"
+                        style={parchmentStyle}
+                      >
+                        <p className="font-serif text-xs font-semibold uppercase tracking-wider text-muted">
+                          Connected account
+                        </p>
+
+                        <p className="mt-2 font-serif text-base font-bold text-[#493321]">
+                          @{github.connection.username}
+                        </p>
+
+                        <p className="mt-1 font-serif text-xs text-muted">
+                          Connected on {formatDate(github.connection.createdAt)}
+                        </p>
+
+                        {github.connection.tokenExpiresAt && (
+                          <p className="mt-1 font-serif text-xs text-muted">
+                            Access token expires on{' '}
+                            {formatDate(github.connection.tokenExpiresAt)}
+                          </p>
+                        )}
+
+                        {github.connection.scopes.length > 0 && (
+                          <div className="mt-3">
+                            <p className="font-serif text-xs font-semibold text-muted">
+                              Granted permissions
+                            </p>
+
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {github.connection.scopes.map((scope) => {
+                                const descriptions: Record<string, string> = {
+                                  'read:user':
+                                    'Allows Workbench to read your basic GitHub profile information.',
+                                };
+
+                                return (
+                                  <span
+                                    key={scope}
+                                    className="inline-flex items-center gap-1.5 rounded-md border border-[#c9ad7d] bg-[#fffaf0]/65 px-2 py-1 font-serif text-xs text-[#493321]"
+                                  >
+                                    {scope}
+
+                                    <span
+                                      role="img"
+                                      aria-label={
+                                        descriptions[scope] ??
+                                        `Information about ${scope}`
+                                      }
+                                      title={
+                                        descriptions[scope] ??
+                                        `GitHub permission: ${scope}`
+                                      }
+                                      tabIndex={0}
+                                      className="inline-flex cursor-help items-center text-[#80602d] outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-[#80602d]/50"
+                                    >
+                                      <Info size={13} />
+                                    </span>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
 
-                  <span className="inline-flex shrink-0 items-center gap-2 font-serif text-xs font-semibold text-[#52613a]">
-                    <CheckCircle2 size={16} />
-                    Available
-                  </span>
+                  <div className="shrink-0 sm:pt-1">
+                    {github?.connected ? (
+                      <span className="inline-flex items-center gap-2 rounded-full border border-[#8c9560] bg-[#e5e8d3]/85 px-3 py-1.5 text-xs font-semibold text-[#52613a]">
+                        <CheckCircle2 size={14} />
+                        Connected
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-2 rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70 px-3 py-1.5 font-serif text-xs font-semibold text-muted">
+                        Not connected
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="mt-4 border-t border-[#c9ad7d]/80 pt-3">
-                  <p className="font-serif text-xs leading-relaxed text-muted">
-                    No personal GitHub account connection or OAuth authorization
-                    is required for this public data access.
+                {githubError && (
+                  <div
+                    role="alert"
+                    className="mt-4 flex items-start gap-2 rounded-lg border border-[#b77b60] bg-[#f4dfd3]/85 p-3 font-serif text-sm text-[#8b4937]"
+                  >
+                    <AlertCircle size={17} className="mt-0.5 shrink-0" />
+                    <p>{githubError}</p>
+                  </div>
+                )}
+
+                {githubSuccess && (
+                  <div
+                    role="status"
+                    className="mt-4 flex items-start gap-2 rounded-lg border border-[#8c9560] bg-[#e5e8d3]/85 p-3 font-serif text-sm text-[#52613a]"
+                  >
+                    <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
+                    <p className="min-w-0 flex-1">{githubSuccess}</p>
+
+                    <button
+                      type="button"
+                      onClick={() => setGithubSuccess('')}
+                      aria-label="Dismiss GitHub success message"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-[#52613a]/10"
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                )}
+
+                <div className="mt-5 flex flex-col gap-3 border-t border-[#c9ad7d]/80 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="max-w-md font-serif text-xs leading-relaxed text-muted">
+                    {github?.connected
+                      ? 'Your GitHub account is linked to this Workbench account.'
+                      : 'Connect your GitHub account to enable authenticated GitHub integration.'}
                   </p>
+
+                  {github?.connected ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setGithubError('');
+                        setGithubSuccess('');
+                        setShowDisconnectGitHubConfirmation(true);
+                      }}
+                      className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#b77b60] bg-[#f4dfd3]/80 px-4 font-serif text-sm font-semibold text-[#8b4937] transition-colors hover:bg-[#efd2bf]"
+                    >
+                      <Unplug size={16} />
+                      Disconnect
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleGitHubConnect}
+                      className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#9b7b45] bg-[#52613a] px-4 font-serif text-sm font-semibold text-white transition-colors hover:bg-[#43502f]"
+                    >
+                      Connect GitHub
+                      <ArrowUpRight size={15} />
+                    </button>
+                  )}
                 </div>
+
+                {showDisconnectGitHubConfirmation && (
+                  <div className="mt-4 rounded-lg border border-[#b77b60] bg-[#f4dfd3]/85 p-4">
+                    <p className="font-serif font-bold text-[#793e2d]">
+                      Disconnect your GitHub account?
+                    </p>
+
+                    <p className="mt-2 font-serif text-sm leading-relaxed text-[#793e2d]">
+                      Workbench will remove your saved GitHub connection and its
+                      stored credentials. Your locally tracked repositories,
+                      issues and pull requests will remain unchanged. You can
+                      reconnect your account later.
+                    </p>
+
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleGitHubDisconnect()}
+                        disabled={isDisconnectingGitHub}
+                        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#985448] bg-[#985448] px-4 font-serif text-sm font-semibold text-white transition-colors hover:bg-[#814237] disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isDisconnectingGitHub && (
+                          <LoaderCircle size={15} className="animate-spin" />
+                        )}
+
+                        {isDisconnectingGitHub
+                          ? 'Disconnecting...'
+                          : 'Confirm disconnect'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setShowDisconnectGitHubConfirmation(false)
+                        }
+                        disabled={isDisconnectingGitHub}
+                        className="min-h-10 rounded-lg border border-[#b77b60] px-4 font-serif text-sm font-semibold text-[#793e2d] transition-colors hover:bg-[#efd2bf] disabled:opacity-60"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* GITLAB */}
@@ -1195,17 +1480,29 @@ export default function SettingsPage() {
                     </button>
                   ) : (
                     <div className="flex min-h-10 items-center">
-                      {!googleReady && !googleError && (
+                      {isConnectingGoogle ? (
                         <div className="flex items-center gap-2 font-serif text-xs text-muted">
                           <LoaderCircle size={15} className="animate-spin" />
-                          Preparing Google sign-in...
+                          Connecting Google account...
                         </div>
-                      )}
+                      ) : (
+                        <>
+                          {!googleReady && !googleError && (
+                            <div className="flex items-center gap-2 font-serif text-xs text-muted">
+                              <LoaderCircle
+                                size={15}
+                                className="animate-spin"
+                              />
+                              Preparing Google sign-in...
+                            </div>
+                          )}
 
-                      <div
-                        ref={googleButtonRef}
-                        className={!googleReady ? 'hidden' : 'block'}
-                      />
+                          <div
+                            ref={googleButtonRef}
+                            className={!googleReady ? 'hidden' : 'block'}
+                          />
+                        </>
+                      )}
                     </div>
                   )}
                 </div>

@@ -65,6 +65,7 @@ model User {
   notes                 ContributionNote[]
   activities            Activity[]
   gitlabConnection      GitLabConnection?
+  githubConnection      GitHubConnection?
   passwordResetTokens   PasswordResetToken[]
 }
 
@@ -225,6 +226,26 @@ model GitLabConnection {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+}
+
+model GitHubConnection {
+  id                     String   @id @default(uuid())
+  userId                 String   @unique
+
+  githubUserId           String   @unique
+  username               String
+
+  accessTokenEncrypted   String   @db.Text
+  refreshTokenEncrypted  String?  @db.Text
+
+  tokenExpiresAt         DateTime?
+  refreshTokenExpiresAt  DateTime?
+  scopes                 String[] @default([])
+
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model PasswordResetToken {

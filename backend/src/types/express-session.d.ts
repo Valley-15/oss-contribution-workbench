@@ -9,5 +9,8 @@ declare module 'express-session' {
     gitlabOAuthStartedAt?: number;
     googleAuthNonce?: string;
     googleLinkNonce?: string;
+    githubOAuthState?: string;
+    githubOAuthCodeVerifier?: string;
+    githubOAuthStartedAt?: number;
   }
 }
