@@ -1,5 +1,6 @@
 import { ZodError } from 'zod';
 import type { ErrorRequestHandler } from 'express';
+import { AppError } from '../lib/app-error.js';
 
 function isMalformedJsonError(err: unknown): boolean {
   return (
@@ -30,6 +31,16 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
       error: {
         code: 'INVALID_JSON',
         message: 'Request body contains invalid JSON',
+      },
+    });
+    return;
+  }
+
+  if (err instanceof AppError) {
+    res.status(err.statusCode).json({
+      error: {
+        code: err.code,
+        message: err.message,
       },
     });
     return;

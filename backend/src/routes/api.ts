@@ -7,6 +7,7 @@ import {
   deleteRepository,
   getRepositories,
   getRepositoryById,
+  syncRepository,
   updateRepository,
 } from '../controllers/repositories.controller.js';
 
@@ -96,6 +97,12 @@ router.get(
   '/repositories/:id',
   validateParams(repositoryRouteIdSchema),
   getRepositoryById,
+);
+
+router.post(
+  '/repositories/:id/sync',
+  validateParams(repositoryRouteIdSchema),
+  syncRepository,
 );
 
 router.patch(

@@ -1,5 +1,5 @@
 import { prisma } from '../lib/prisma.js';
-
+import { AppError } from '../lib/app-error.js';
 import {
   decryptOAuthToken,
   encryptOAuthToken,
@@ -40,11 +40,19 @@ async function performTokenRefresh(userId: string): Promise<string> {
   });
 
   if (!connection) {
-    throw new Error('GitHub account is not connected.');
+    throw new AppError(
+      409,
+      'GITHUB_NOT_CONNECTED',
+      'Connect your GitHub account in Settings to synchronize this repository.',
+    );
   }
 
   if (!connection.refreshTokenEncrypted) {
-    throw new Error('GitHub refresh token is unavailable. Reconnect GitHub.');
+    throw new AppError(
+      409,
+      'GITHUB_REAUTH_REQUIRED',
+      'Your GitHub connection needs to be renewed. Reconnect GitHub in Settings.',
+    );
   }
 
   const refreshTokenExpiresAt = connection.refreshTokenExpiresAt?.getTime();
@@ -53,7 +61,11 @@ async function performTokenRefresh(userId: string): Promise<string> {
     refreshTokenExpiresAt !== undefined &&
     refreshTokenExpiresAt <= Date.now()
   ) {
-    throw new Error('GitHub refresh token has expired. Reconnect GitHub.');
+    throw new AppError(
+      409,
+      'GITHUB_REAUTH_REQUIRED',
+      'Your GitHub connection has expired. Reconnect GitHub in Settings.',
+    );
   }
 
   const refreshToken = decryptOAuthToken(
@@ -69,8 +81,10 @@ async function performTokenRefresh(userId: string): Promise<string> {
     !tokens.expiresAt ||
     !tokens.refreshTokenExpiresAt
   ) {
-    throw new Error(
-      'GitHub did not return a complete refreshed token pair. Reconnect GitHub.',
+    throw new AppError(
+      409,
+      'GITHUB_REAUTH_REQUIRED',
+      'Your GitHub connection could not be renewed. Reconnect GitHub in Settings.',
     );
   }
 
@@ -109,7 +123,11 @@ export async function getValidGitHubAccessToken(
   });
 
   if (!connection) {
-    throw new Error('GitHub account is not connected.');
+    throw new AppError(
+      409,
+      'GITHUB_NOT_CONNECTED',
+      'Connect your GitHub account in Settings to synchronize this repository.',
+    );
   }
 
   const expiresAt = connection.tokenExpiresAt?.getTime();

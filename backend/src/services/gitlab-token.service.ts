@@ -1,5 +1,5 @@
 import { prisma } from '../lib/prisma.js';
-
+import { AppError } from '../lib/app-error.js';
 import {
   decryptOAuthToken,
   encryptOAuthToken,
@@ -40,11 +40,19 @@ async function performTokenRefresh(userId: string): Promise<string> {
   });
 
   if (!connection) {
-    throw new Error('GitLab account is not connected.');
+    throw new AppError(
+      409,
+      'GITLAB_NOT_CONNECTED',
+      'Connect your GitLab account in Settings to synchronize this repository.',
+    );
   }
 
   if (!connection.refreshTokenEncrypted) {
-    throw new Error('GitLab refresh token is unavailable. Reconnect GitLab.');
+    throw new AppError(
+      409,
+      'GITLAB_REAUTH_REQUIRED',
+      'Your GitLab connection needs to be renewed. Reconnect GitLab in Settings.',
+    );
   }
 
   const refreshToken = decryptOAuthToken(connection.refreshTokenEncrypted);
@@ -80,7 +88,11 @@ export async function getValidGitLabAccessToken(
   });
 
   if (!connection) {
-    throw new Error('GitLab account is not connected.');
+    throw new AppError(
+      409,
+      'GITLAB_NOT_CONNECTED',
+      'Connect your GitLab account in Settings to synchronize this repository.',
+    );
   }
 
   const expiresAt = connection.tokenExpiresAt?.getTime();

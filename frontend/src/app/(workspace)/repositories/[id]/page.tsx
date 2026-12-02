@@ -12,8 +12,15 @@ import {
   NotebookPen,
   Activity as ActivityIcon,
   Trash2,
+  RefreshCw,
 } from 'lucide-react';
-import { apiGet, apiDelete, ApiError, ApiConnectionError } from '@/lib/api';
+import {
+  apiGet,
+  apiPost,
+  apiDelete,
+  ApiError,
+  ApiConnectionError,
+} from '@/lib/api';
 import RemoveRepositoryDialog from '@/components/repositories/remove-repository-dialog';
 
 type Repository = {
@@ -25,6 +32,7 @@ type Repository = {
   url: string;
   description: string | null;
   defaultBranch: string | null;
+  lastSyncedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -256,6 +264,9 @@ export default function RepositoryDetailsPage() {
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
   const [issuePage, setIssuePage] = useState(1);
   const [pullRequestPage, setPullRequestPage] = useState(1);
   const [notePage, setNotePage] = useState(1);
@@ -316,6 +327,51 @@ export default function RepositoryDetailsPage() {
       active = false;
     };
   }, [repositoryId, retryCount]);
+
+  async function handleSyncRepository() {
+    setSyncing(true);
+    setSyncError(null);
+
+    try {
+      const response = await apiPost<{ repository: Repository }>(
+        `/repositories/${repositoryId}/sync`,
+        {},
+      );
+
+      setDetails((current) =>
+        current
+          ? {
+              ...current,
+              repository: response.repository,
+            }
+          : current,
+      );
+    } catch (error) {
+      if (error instanceof ApiConnectionError) {
+        setSyncError(
+          "Couldn't connect to your workspace. Please check your connection and try again.",
+        );
+      } else if (error instanceof ApiError && error.status === 401) {
+        setSyncError('Your session has expired. Please sign in again.');
+      } else if (error instanceof ApiError && error.status === 403) {
+        setSyncError('Access to this repository was denied by the provider.');
+      } else if (error instanceof ApiError && error.status === 404) {
+        setSyncError('The repository could not be found on the provider.');
+      } else if (error instanceof ApiError && error.status === 429) {
+        setSyncError(
+          'The provider rate limit was reached. Please try again later.',
+        );
+      } else if (error instanceof ApiError) {
+        setSyncError(error.message);
+      } else {
+        setSyncError(
+          'Something went wrong while synchronizing. Please try again.',
+        );
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   async function handleRemoveRepository() {
     setRemoving(true);
@@ -484,6 +540,19 @@ export default function RepositoryDetailsPage() {
                 Default branch: {repository.defaultBranch}
               </span>
             )}
+
+            <span className="font-serif text-sm text-muted">
+              Last synced:{' '}
+              {repository.lastSyncedAt
+                ? new Intl.DateTimeFormat(undefined, {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  }).format(new Date(repository.lastSyncedAt))
+                : 'Not synced yet'}
+            </span>
           </div>
         </div>
 
@@ -500,6 +569,16 @@ export default function RepositoryDetailsPage() {
 
           <button
             type="button"
+            onClick={handleSyncRepository}
+            disabled={syncing}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border border-[#9b7b45] bg-[#ead8b8]/70 px-4 font-serif text-xs font-semibold text-[#493321] transition-colors hover:bg-[#ddc49b] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b56]"
+          >
+            <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
+            {syncing ? 'Syncing...' : 'Sync repository'}
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               setRemoveError(null);
               setRemoveDialogOpen(true);
@@ -511,6 +590,15 @@ export default function RepositoryDetailsPage() {
           </button>
         </div>
       </section>
+
+      {syncError && (
+        <p
+          role="alert"
+          className="mt-4 rounded-md border border-[#a76c50] bg-[#f3dfc4]/70 px-4 py-3 font-serif text-sm text-[#8b4937]"
+        >
+          {syncError}
+        </p>
+      )}
 
       <section className="mt-8">
         <div
