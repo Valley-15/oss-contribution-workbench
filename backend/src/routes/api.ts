@@ -24,6 +24,7 @@ import {
   createPullRequest,
   getPullRequests,
   getPullRequestById,
+  syncPullRequest,
   updatePullRequestWorkflow,
   deletePullRequest,
 } from '../controllers/pull-requests.controller.js';
@@ -160,6 +161,12 @@ router.get(
   '/pull-requests/:id',
   validateParams(pullRequestIdSchema),
   getPullRequestById,
+);
+
+router.post(
+  '/pull-requests/:id/sync',
+  validateParams(pullRequestIdSchema),
+  syncPullRequest,
 );
 
 router.patch(

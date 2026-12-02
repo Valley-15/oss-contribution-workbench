@@ -24,6 +24,10 @@ type GitLabMergeRequest = {
   author: {
     username: string;
   } | null;
+  labels: string[];
+  reviewers: Array<{
+    username: string;
+  }>;
   source_project: {
     path_with_namespace: string;
   } | null;
@@ -126,6 +130,12 @@ function isGitLabMergeRequest(value: unknown): value is GitLabMergeRequest {
     (typeof value.merged_at === 'string' || value.merged_at === null) &&
     (value.author === null ||
       (isRecord(value.author) && typeof value.author.username === 'string')) &&
+    Array.isArray(value.labels) &&
+    value.labels.every((label) => typeof label === 'string') &&
+    Array.isArray(value.reviewers) &&
+    value.reviewers.every(
+      (reviewer) => isRecord(reviewer) && typeof reviewer.username === 'string',
+    ) &&
     (value.source_project === null ||
       (isRecord(value.source_project) &&
         typeof value.source_project.path_with_namespace === 'string')) &&
@@ -288,6 +298,11 @@ export const gitlabProvider: PullRequestProviderAdapter = {
       reviewStatus,
 
       authorLogin: mergeRequestData.author?.username ?? null,
+
+      labels: mergeRequestData.labels,
+      reviewers: mergeRequestData.reviewers.map(
+        (reviewer) => reviewer.username,
+      ),
 
       headRepositoryFullName:
         mergeRequestData.source_project?.path_with_namespace ?? null,

@@ -127,7 +127,8 @@ test('throws when the GitLab account is not connected', async () => {
     async () => null,
     async () => {
       await assert.rejects(getValidGitLabAccessToken(USER_ID), {
-        message: 'GitLab account is not connected.',
+        message:
+          'Connect your GitLab account in Settings to synchronize this repository.',
       });
     },
   );
@@ -143,7 +144,8 @@ test('throws when the refresh token is unavailable', async () => {
     async () => connection,
     async () => {
       await assert.rejects(getValidGitLabAccessToken(USER_ID), {
-        message: 'GitLab refresh token is unavailable. Reconnect GitLab.',
+        message:
+          'Your GitLab connection needs to be renewed. Reconnect GitLab in Settings.',
       });
     },
   );

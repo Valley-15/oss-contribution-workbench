@@ -139,11 +139,15 @@ model PullRequest {
   workflowStatus PRWorkflowStatus           @default(TODO)
 
   // Contributor and branch information.
-  authorLogin           String?
+  authorLogin            String?
   headRepositoryFullName String?
-  headBranch            String?
-  baseBranch            String?
-  isDraft               Boolean              @default(false)
+  headBranch             String?
+  baseBranch             String?
+  isDraft                Boolean              @default(false)
+
+  // Labels and requested reviewers retrieved from GitHub or GitLab.
+  labels                 String[]             @default([])
+  reviewers              String[]             @default([])
 
   // Provider timestamps.
   providerCreatedAt DateTime?

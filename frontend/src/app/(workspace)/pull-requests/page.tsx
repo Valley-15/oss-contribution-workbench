@@ -353,6 +353,40 @@ function PullRequestCard({ pullRequest }: { pullRequest: PullRequest }) {
             </StatusLabel>
           </div>
 
+          {(pullRequest.labels?.length ?? 0) > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="font-serif text-xs font-semibold text-muted">
+                Labels:
+              </span>
+
+              {pullRequest.labels.map((label) => (
+                <span
+                  key={label}
+                  className="inline-flex items-center rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2.5 py-1 font-serif text-[11px] font-medium text-[#594323]"
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {(pullRequest.reviewers?.length ?? 0) > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span className="font-serif text-xs font-semibold text-muted">
+                Reviewers:
+              </span>
+
+              {pullRequest.reviewers.map((reviewer) => (
+                <span
+                  key={reviewer}
+                  className="inline-flex items-center rounded-md border border-[#c9ad7d]/80 bg-[#fffaf0]/70 px-2 py-1 font-serif text-[11px] text-[#594323]"
+                >
+                  {reviewer}
+                </span>
+              ))}
+            </div>
+          )}
+
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 font-serif text-xs text-muted">
             {pullRequest.authorLogin && (
               <span>By {pullRequest.authorLogin}</span>
@@ -401,12 +435,16 @@ function BoardPullRequestCard({
   dragging,
   onDragStart,
   onDragEnd,
+  onRestoreWorkflow,
+  onMoveWorkflow,
 }: {
   pullRequest: PullRequest;
   updating: boolean;
   dragging: boolean;
   onDragStart: (event: React.DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
+  onRestoreWorkflow: () => void;
+  onMoveWorkflow: (status: ManagedWorkflowStatus) => void;
 }) {
   const platformName =
     pullRequest.repository?.platform === 'GITLAB' ? 'GitLab' : 'GitHub';
@@ -460,6 +498,36 @@ function BoardPullRequestCard({
             {pullRequest.isDraft && <StatusLabel>Draft</StatusLabel>}
           </div>
 
+          {(pullRequest.labels?.length ?? 0) > 0 && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {pullRequest.labels.map((label) => (
+                <span
+                  key={label}
+                  className="inline-flex items-center rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2 py-0.5 font-serif text-[10px] font-medium text-[#594323]"
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {(pullRequest.reviewers?.length ?? 0) > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <span className="font-serif text-[10px] font-semibold text-muted">
+                Reviewers:
+              </span>
+
+              {pullRequest.reviewers.map((reviewer) => (
+                <span
+                  key={reviewer}
+                  className="inline-flex items-center rounded-md border border-[#c9ad7d]/80 bg-[#fffaf0]/70 px-2 py-0.5 font-serif text-[10px] text-[#594323]"
+                >
+                  {reviewer}
+                </span>
+              ))}
+            </div>
+          )}
+
           <div className="mt-3 flex items-center justify-between gap-2">
             <span className="font-serif text-xs text-muted">
               {platformName} · #{pullRequest.externalId}
@@ -481,6 +549,46 @@ function BoardPullRequestCard({
             <p className="mt-2 font-serif text-xs italic text-muted">
               Saving status...
             </p>
+          )}
+
+          {pullRequest.platformStatus === 'OPEN' &&
+            (pullRequest.workflowStatus === 'MERGED' ||
+              pullRequest.workflowStatus === 'CLOSED') && (
+              <button
+                type="button"
+                onClick={onRestoreWorkflow}
+                disabled={updating}
+                className="mt-3 inline-flex min-h-9 items-center rounded-md border border-[#a1a984] bg-[#e5e9d9] px-3 font-serif text-xs font-semibold text-[#52613a] transition-colors hover:bg-[#d9e1c9] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Move to To Do
+              </button>
+            )}
+
+          {canMovePullRequest(pullRequest) && (
+            <div className="mt-3 flex items-center gap-2">
+              <label
+                htmlFor={`workflow-${pullRequest.id}`}
+                className="shrink-0 font-serif text-xs font-semibold text-muted"
+              >
+                Move to:
+              </label>
+
+              <select
+                id={`workflow-${pullRequest.id}`}
+                title={formatWorkflowStatus(pullRequest.workflowStatus)}
+                value={pullRequest.workflowStatus}
+                onChange={(event) =>
+                  onMoveWorkflow(event.target.value as ManagedWorkflowStatus)
+                }
+                disabled={updating}
+                className="min-h-9 min-w-0 flex-1 rounded-md border border-[#c9ad7d] bg-[#fffaf0] px-2 font-serif text-xs text-[#594323] outline-none transition-colors focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/20 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="TODO">To Do</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="IN_REVIEW">In Review</option>
+                <option value="CHANGES_REQUESTED">Changes</option>
+              </select>
+            </div>
           )}
         </div>
       </div>
@@ -634,9 +742,14 @@ export default function PullRequestsPage() {
       (pullRequest) => pullRequest.id === pullRequestId,
     );
 
+    const isReopenedPullRequest =
+      originalPullRequest?.platformStatus === 'OPEN' &&
+      (originalPullRequest.workflowStatus === 'MERGED' ||
+        originalPullRequest.workflowStatus === 'CLOSED');
+
     if (
       !originalPullRequest ||
-      !canMovePullRequest(originalPullRequest) ||
+      (!canMovePullRequest(originalPullRequest) && !isReopenedPullRequest) ||
       originalPullRequest.workflowStatus === targetStatus ||
       updatingPullRequestIds.includes(pullRequestId)
     ) {
@@ -1254,6 +1367,20 @@ export default function PullRequestsPage() {
                                 onDragEnd={() => {
                                   setDraggedPullRequestId(null);
                                   setDragOverColumn(null);
+                                }}
+
+                                onRestoreWorkflow={() => {
+                                  void handleWorkflowDrop(
+                                    pullRequest.id,
+                                    'TODO',
+                                  );
+                                }}
+
+                                onMoveWorkflow={(status) => {
+                                  void handleWorkflowDrop(
+                                    pullRequest.id,
+                                    status,
+                                  );
                                 }}
                               />
                             ))

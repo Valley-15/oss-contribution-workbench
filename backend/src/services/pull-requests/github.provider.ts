@@ -27,6 +27,12 @@ type GitHubPullRequest = {
   user: {
     login: string;
   } | null;
+  labels: Array<{
+    name: string;
+  }>;
+  requested_reviewers: Array<{
+    login: string;
+  }>;
   head: {
     ref: string;
     repo: {
@@ -174,6 +180,14 @@ function isGitHubPullRequest(value: unknown): value is GitHubPullRequest {
     (typeof value.merged_at === 'string' || value.merged_at === null) &&
     (value.user === null ||
       (isRecord(value.user) && typeof value.user.login === 'string')) &&
+    Array.isArray(value.labels) &&
+    value.labels.every(
+      (label) => isRecord(label) && typeof label.name === 'string',
+    ) &&
+    Array.isArray(value.requested_reviewers) &&
+    value.requested_reviewers.every(
+      (reviewer) => isRecord(reviewer) && typeof reviewer.login === 'string',
+    ) &&
     isRecord(value.head) &&
     typeof value.head.ref === 'string' &&
     (value.head.repo === null ||
@@ -287,6 +301,22 @@ export const githubProvider: PullRequestProviderAdapter = {
           ? 'CLOSED'
           : 'OPEN';
 
+    // Include both currently requested reviewers and people
+    // who have already submitted a review.
+    const reviewerLogins = new Map<string, string>();
+
+    for (const reviewer of pullRequestData.requested_reviewers) {
+      reviewerLogins.set(reviewer.login.toLowerCase(), reviewer.login);
+    }
+
+    for (const review of reviews) {
+      const login = review.user?.login;
+
+      if (login) {
+        reviewerLogins.set(login.toLowerCase(), login);
+      }
+    }
+
     return {
       externalId: String(pullRequestData.number),
       title: pullRequestData.title,
@@ -297,6 +327,9 @@ export const githubProvider: PullRequestProviderAdapter = {
       reviewStatus: calculateReviewStatus(reviews),
 
       authorLogin: pullRequestData.user?.login ?? null,
+
+      labels: pullRequestData.labels.map((label) => label.name),
+      reviewers: [...reviewerLogins.values()],
 
       headRepositoryFullName: pullRequestData.head.repo?.full_name ?? null,
       headBranch: pullRequestData.head.ref,

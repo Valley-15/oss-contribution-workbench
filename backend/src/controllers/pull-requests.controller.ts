@@ -52,6 +52,21 @@ function getPullRequestError(error: unknown): {
         message: 'The pull request could not be found.',
       };
 
+    case 'GITHUB_AUTHENTICATION_FAILED':
+      return {
+        status: 401,
+        code: 'GITHUB_AUTHENTICATION_FAILED',
+        message: 'GitHub authentication failed. Please reconnect your account.',
+      };
+
+    case 'GITHUB_ACCESS_DENIED':
+      return {
+        status: 403,
+        code: 'GITHUB_ACCESS_DENIED',
+        message:
+          'Your connected GitHub account cannot access this pull request.',
+      };
+
     case 'GITLAB_AUTHENTICATION_FAILED':
       return {
         status: 401,
@@ -225,6 +240,8 @@ export async function createPullRequest(
           workflowStatus: getInitialWorkflowStatus(providerData.platformStatus),
 
           authorLogin: providerData.authorLogin,
+          labels: providerData.labels,
+          reviewers: providerData.reviewers,
           headRepositoryFullName: providerData.headRepositoryFullName,
           headBranch: providerData.headBranch,
           baseBranch: providerData.baseBranch,
@@ -406,6 +423,120 @@ export async function getPullRequestById(
   }
 }
 
+// Synchronize provider information for one tracked pull request.
+export async function syncPullRequest(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const userId = req.session.userId as string;
+    const pullRequestId = req.params.id as string;
+
+    // Find the PR only if it belongs to the authenticated user.
+    const existingPullRequest = await prisma.pullRequest.findFirst({
+      where: {
+        id: pullRequestId,
+        repository: {
+          userId,
+        },
+      },
+      select: {
+        id: true,
+        externalId: true,
+        url: true,
+        repository: {
+          select: {
+            fullName: true,
+            platform: true,
+          },
+        },
+      },
+    });
+
+    if (!existingPullRequest) {
+      res.status(404).json({
+        error: {
+          code: 'PULL_REQUEST_NOT_FOUND',
+          message: 'Pull request not found.',
+        },
+      });
+      return;
+    }
+
+    // A tracked PR must have enough provider information to synchronize.
+    if (!existingPullRequest.url || !existingPullRequest.externalId) {
+      res.status(409).json({
+        error: {
+          code: 'PULL_REQUEST_SYNC_UNAVAILABLE',
+          message:
+            'This pull request is missing provider information required for synchronization.',
+        },
+      });
+      return;
+    }
+
+    // Reconstruct and validate the provider URL.
+    const parsedUrl = parsePullRequestUrl(existingPullRequest.url);
+
+    if (
+      parsedUrl.platform !== existingPullRequest.repository.platform ||
+      parsedUrl.repositoryFullName.toLowerCase() !==
+        existingPullRequest.repository.fullName.toLowerCase() ||
+      parsedUrl.externalId !== existingPullRequest.externalId
+    ) {
+      res.status(409).json({
+        error: {
+          code: 'PULL_REQUEST_SYNC_UNAVAILABLE',
+          message:
+            'The stored provider information does not match this pull request.',
+        },
+      });
+      return;
+    }
+
+    // Fetch the latest authoritative information from GitHub or GitLab.
+    const providerData = await fetchProviderPullRequest(parsedUrl, userId);
+
+    // Update provider-controlled fields only.
+    const pullRequest = await prisma.pullRequest.update({
+      where: {
+        id: existingPullRequest.id,
+      },
+      data: {
+        title: providerData.title,
+        description: providerData.description,
+        url: providerData.url,
+
+        platformStatus: providerData.platformStatus,
+        reviewStatus: providerData.reviewStatus,
+
+        authorLogin: providerData.authorLogin,
+        labels: providerData.labels,
+        reviewers: providerData.reviewers,
+        headRepositoryFullName: providerData.headRepositoryFullName,
+        headBranch: providerData.headBranch,
+        baseBranch: providerData.baseBranch,
+        isDraft: providerData.isDraft,
+
+        providerCreatedAt: providerData.providerCreatedAt,
+        providerUpdatedAt: providerData.providerUpdatedAt,
+        mergedAt: providerData.mergedAt,
+        closedAt: providerData.closedAt,
+
+        lastSyncedAt: new Date(),
+      },
+    });
+
+    res.status(200).json({
+      message: 'Pull request synchronized successfully.',
+      pullRequest,
+    });
+  } catch (error) {
+    sendPullRequestError(error, res, next);
+  }
+}
+
 // Update only the user's personal workflow status.
 export async function updatePullRequestWorkflow(
   req: Request,
@@ -431,6 +562,7 @@ export async function updatePullRequestWorkflow(
         issueId: true,
         title: true,
         workflowStatus: true,
+        platformStatus: true,
       },
     });
 
@@ -445,8 +577,8 @@ export async function updatePullRequestWorkflow(
     }
 
     if (
-      existingPullRequest.workflowStatus === 'MERGED' ||
-      existingPullRequest.workflowStatus === 'CLOSED'
+      existingPullRequest.platformStatus === 'MERGED' ||
+      existingPullRequest.platformStatus === 'CLOSED'
     ) {
       res.status(409).json({
         error: {

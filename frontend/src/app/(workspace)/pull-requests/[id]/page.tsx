@@ -18,6 +18,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { apiGet, apiDelete, ApiError, ApiConnectionError } from '@/lib/api';
+
+import { syncPullRequest } from '@/lib/pull-request-api';
 import RemovePullRequestDialog from '@/components/pull-requests/RemovePullRequestDialog';
 
 type PullRequest = {
@@ -35,6 +37,8 @@ type PullRequest = {
     | 'MERGED'
     | 'CLOSED';
   authorLogin: string | null;
+  labels: string[];
+  reviewers: string[];
   headRepositoryFullName: string | null;
   headBranch: string | null;
   baseBranch: string | null;
@@ -209,6 +213,10 @@ export default function PullRequestDetailsPage() {
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncSuccess, setSyncSuccess] = useState<string | null>(null);
+
   useEffect(() => {
     let active = true;
 
@@ -243,6 +251,42 @@ export default function PullRequestDetailsPage() {
     };
   }, [id, retryCount]);
 
+  async function handleSyncPullRequest() {
+    if (syncing || removing) return;
+
+    setSyncing(true);
+    setSyncError(null);
+    setSyncSuccess(null);
+
+    try {
+      await syncPullRequest(id);
+
+      // Fetch the complete details, including repository and activities.
+      const response = await apiGet<PullRequestResponse>(
+        `/pull-requests/${encodeURIComponent(id)}`,
+      );
+
+      setPullRequest(response.pullRequest);
+      setActivityPage(1);
+
+      setSyncSuccess('Pull request synchronized successfully.');
+    } catch (err) {
+      if (err instanceof ApiError || err instanceof ApiConnectionError) {
+        setSyncError(
+          err instanceof ApiError
+            ? err.message
+            : "Couldn't connect to your workspace. Please try again.",
+        );
+      } else {
+        setSyncError(
+          'Unable to synchronize this pull request. Please try again.',
+        );
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }
+
   async function handleRemovePullRequest() {
     try {
       setRemoving(true);
@@ -253,7 +297,9 @@ export default function PullRequestDetailsPage() {
       router.push('/pull-requests');
       router.refresh();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) {
+      if (err instanceof ApiError && err.status === 401) {
+        setRemoveError('Your session has expired. Please sign in again.');
+      } else if (err instanceof ApiError && err.status === 404) {
         setRemoveError(
           'This pull request has already been removed from your workspace.',
         );
@@ -386,13 +432,14 @@ export default function PullRequestDetailsPage() {
           backgroundPosition: 'center',
         }}
       >
-        <div className="flex flex-wrap items-start justify-between gap-5">
-          <div className="min-w-0 flex-1">
+        <div className="space-y-5">
+          {/* Pull request title and status */}
+          <div className="min-w-0">
             <p className="font-serif text-xs font-bold uppercase tracking-[0.16em] text-muted">
               {pullRequest.repository.fullName} · {platformName}
             </p>
 
-            <h1 className="mt-3 break-words font-serif text-3xl font-bold leading-tight text-[#493321] md:text-4xl">
+            <h1 className="mt-3 w-full break-words font-serif text-3xl font-bold leading-tight text-[#493321] md:text-4xl">
               {pullRequest.title}
             </h1>
 
@@ -425,7 +472,18 @@ export default function PullRequestDetailsPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Pull request actions */}
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[#c9ad7d]/70 pt-4">
+            <button
+              type="button"
+              onClick={handleSyncPullRequest}
+              disabled={syncing || removing}
+              className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-md border border-[#c9ad7d] bg-[#f1dfbd]/70 px-4 font-serif text-xs font-semibold text-[#594323] transition-colors hover:bg-[#ead8b8] disabled:cursor-wait disabled:opacity-50"
+            >
+              <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
+              {syncing ? 'Syncing...' : 'Sync'}
+            </button>
+
             <a
               href={pullRequest.url}
               target="_blank"
@@ -450,6 +508,33 @@ export default function PullRequestDetailsPage() {
           </div>
         </div>
       </section>
+
+      {syncError && (
+        <p
+          role="alert"
+          className="rounded-lg border border-[#b77a62]/60 bg-[#f4dfd4]/70 px-5 py-3 font-serif text-sm text-[#8b4937]"
+        >
+          {syncError}
+        </p>
+      )}
+
+      {syncSuccess && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-lg border border-[#9aaa7b]/60 bg-[#e8ecd9]/70 px-5 py-3 font-serif text-sm text-[#52613a]"
+        >
+          <span>{syncSuccess}</span>
+
+          <button
+            type="button"
+            onClick={() => setSyncSuccess(null)}
+            aria-label="Dismiss success message"
+            className="shrink-0 font-semibold hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Pull request information */}
       <section
@@ -522,6 +607,40 @@ export default function PullRequestDetailsPage() {
             />
           )}
         </div>
+
+        {(pullRequest.labels?.length ?? 0) > 0 && (
+          <div className="flex flex-wrap items-center gap-2 px-5 pb-5">
+            <span className="font-serif text-xs font-semibold text-muted">
+              Labels:
+            </span>
+
+            {pullRequest.labels.map((label) => (
+              <span
+                key={label}
+                className="inline-flex items-center rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2.5 py-1 font-serif text-[11px] font-medium text-[#594323]"
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {(pullRequest.reviewers?.length ?? 0) > 0 && (
+          <div className="flex flex-wrap items-center gap-2 px-5 pb-5">
+            <span className="font-serif text-xs font-semibold text-muted">
+              Reviewers:
+            </span>
+
+            {pullRequest.reviewers.map((reviewer) => (
+              <span
+                key={reviewer}
+                className="inline-flex items-center rounded-md border border-[#c9ad7d]/80 bg-[#fffaf0]/70 px-2 py-1 font-serif text-[11px] text-[#594323]"
+              >
+                {reviewer}
+              </span>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Activity history */}

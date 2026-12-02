@@ -6,6 +6,7 @@ import type {
   PullRequestDetailResponse,
   PullRequestFilters,
   PullRequestListResponse,
+  PullRequest,
   UpdatePullRequestWorkflowInput,
   UpdatePullRequestWorkflowResponse,
 } from '../types/pull-requests';
@@ -41,6 +42,17 @@ export function getPullRequestById(
   id: string,
 ): Promise<PullRequestDetailResponse> {
   return apiGet(`/pull-requests/${encodeURIComponent(id)}`);
+}
+
+// Response returned when synchronizing a pull request.
+export type SyncPullRequestResponse = {
+  message: string;
+  pullRequest: PullRequest;
+};
+
+// Synchronize provider information from GitHub or GitLab.
+export function syncPullRequest(id: string): Promise<SyncPullRequestResponse> {
+  return apiPost(`/pull-requests/${encodeURIComponent(id)}/sync`, {});
 }
 
 // Update the user's personal workflow status.

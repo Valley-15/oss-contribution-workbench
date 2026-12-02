@@ -40,6 +40,8 @@ function createMergeRequest(overrides: Record<string, unknown> = {}) {
     author: {
       username: 'test-author',
     },
+    labels: [],
+    reviewers: [],
     source_project: {
       path_with_namespace: 'group/project',
     },

@@ -53,6 +53,10 @@ export interface PullRequest {
   workflowStatus: PullRequestWorkflowStatus;
 
   authorLogin: string | null;
+
+  labels: string[];
+  reviewers: string[];
+
   headRepositoryFullName: string | null;
   headBranch: string | null;
   baseBranch: string | null;
