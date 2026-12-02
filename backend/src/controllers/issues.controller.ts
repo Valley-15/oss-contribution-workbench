@@ -1,6 +1,8 @@
 import type { Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { fetchProviderIssue, parseIssueUrl } from '../services/issues/index.js';
+
+import { synchronizeIssue } from '../services/synchronization/issue-sync.service.js';
 import type {
   CreateIssueInput,
   IssuePaginationInput,
@@ -497,159 +499,9 @@ export async function syncIssue(
 ) {
   try {
     const issueId = req.params.id as string;
-    const userId = req.session.userId;
+    const userId = req.session.userId as string;
 
-    // 1. Find the issue and verify ownership.
-    const existingIssue = await prisma.issue.findFirst({
-      where: {
-        id: issueId,
-        repository: {
-          userId,
-        },
-      },
-      include: {
-        repository: {
-          select: {
-            platform: true,
-            fullName: true,
-          },
-        },
-      },
-    });
-
-    if (!existingIssue) {
-      res.status(404).json({
-        error: {
-          code: 'ISSUE_NOT_FOUND',
-          message: 'Issue not found.',
-        },
-      });
-      return;
-    }
-
-    if (!existingIssue.externalId || !existingIssue.url) {
-      res.status(400).json({
-        error: {
-          code: 'ISSUE_SYNC_UNAVAILABLE',
-          message: 'This issue cannot be synchronized.',
-        },
-      });
-      return;
-    }
-
-    // 2. Parse its original provider URL.
-    const parsedIssue = parseIssueUrl(existingIssue.url);
-
-    if (
-      parsedIssue.platform !== existingIssue.repository.platform ||
-      parsedIssue.externalId !== existingIssue.externalId
-    ) {
-      res.status(400).json({
-        error: {
-          code: 'ISSUE_SYNC_INVALID',
-          message: 'The stored issue information is invalid.',
-        },
-      });
-      return;
-    }
-
-    // 3. Fetch the latest provider information.
-    let providerIssue;
-
-    try {
-      providerIssue = await fetchProviderIssue(parsedIssue, userId as string);
-    } catch (error) {
-      const code = error instanceof Error ? error.message : '';
-
-      if (code === 'PROVIDER_ISSUE_NOT_FOUND') {
-        res.status(404).json({
-          error: {
-            code,
-            message:
-              'This issue could not be found or accessed. Your tracked record has been preserved.',
-          },
-        });
-        return;
-      }
-
-      if (
-        code === 'GITHUB_NOT_CONNECTED' ||
-        code === 'GITLAB_NOT_CONNECTED' ||
-        code === 'GITHUB_REAUTH_REQUIRED' ||
-        code === 'GITLAB_REAUTH_REQUIRED'
-      ) {
-        res.status(409).json({
-          error: {
-            code,
-            message: 'Reconnect your provider account in Settings.',
-          },
-        });
-        return;
-      }
-
-      if (code === 'GITHUB_ACCESS_DENIED' || code === 'GITLAB_ACCESS_DENIED') {
-        res.status(403).json({
-          error: {
-            code,
-            message:
-              'Your connected account does not have permission to access this issue.',
-          },
-        });
-        return;
-      }
-
-      if (code === 'PROVIDER_RATE_LIMITED') {
-        res.status(429).json({
-          error: {
-            code,
-            message: 'Provider API rate limit reached. Try again later.',
-          },
-        });
-        return;
-      }
-
-      if (
-        code === 'GITHUB_AUTHENTICATION_FAILED' ||
-        code === 'GITLAB_AUTHENTICATION_FAILED'
-      ) {
-        res.status(502).json({
-          error: {
-            code,
-            message: 'Provider authentication failed. Reconnect your account.',
-          },
-        });
-        return;
-      }
-
-      console.error('Issue synchronization failed:', error);
-
-      res.status(502).json({
-        error: {
-          code: 'PROVIDER_API_ERROR',
-          message: 'Could not synchronize this issue. Please try again later.',
-        },
-      });
-      return;
-    }
-
-    // 4. Update provider metadata only.
-    const issue = await prisma.issue.update({
-      where: {
-        id: existingIssue.id,
-      },
-      data: {
-        title: providerIssue.title,
-        description: providerIssue.description,
-        url: providerIssue.url,
-        platformStatus: providerIssue.platformStatus,
-        labels: providerIssue.labels,
-        assignees: providerIssue.assignees,
-        authorLogin: providerIssue.authorLogin,
-        providerCreatedAt: providerIssue.providerCreatedAt,
-        providerUpdatedAt: providerIssue.providerUpdatedAt,
-        lastSyncedAt: new Date(),
-      },
-    });
+    const issue = await synchronizeIssue(issueId, userId);
 
     res.status(200).json({
       message: 'Issue synchronized successfully.',

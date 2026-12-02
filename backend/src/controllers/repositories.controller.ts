@@ -5,8 +5,7 @@ import type {
   RepositoryPaginationInput,
 } from '../validation/repositories.js';
 import { prisma } from '../lib/prisma.js';
-import { getGitHubRepository } from '../services/repositories/github.provider.js';
-import { getGitLabRepository } from '../services/repositories/gitlab.provider.js';
+import { synchronizeRepository } from '../services/synchronization/repository-sync.service.js';
 
 export async function getRepositories(
   req: Request,
@@ -319,69 +318,11 @@ export async function syncRepository(
 
     const repositoryId = req.params.id as string;
 
-    const repository = await prisma.repository.findFirst({
-      where: {
-        id: repositoryId,
-        userId,
-      },
-    });
-
-    if (!repository) {
-      res.status(404).json({
-        error: {
-          code: 'REPOSITORY_NOT_FOUND',
-          message: 'Repository not found',
-        },
-      });
-      return;
-    }
-
-    const pathParts = repository.fullName.split('/');
-    const repositoryName = pathParts.pop();
-    const namespace = pathParts.join('/');
-
-    if (!namespace || !repositoryName) {
-      res.status(400).json({
-        error: {
-          code: 'INVALID_REPOSITORY_PATH',
-          message: 'Repository path is invalid',
-        },
-      });
-      return;
-    }
-
-    const metadata =
-      repository.platform === 'GITHUB'
-        ? await getGitHubRepository(userId, namespace, repositoryName)
-        : await getGitLabRepository(userId, namespace, repositoryName);
-
-    if (metadata.externalId !== repository.externalId) {
-      res.status(409).json({
-        error: {
-          code: 'REPOSITORY_ID_MISMATCH',
-          message: 'The repository identity has changed',
-        },
-      });
-      return;
-    }
-
-    const updatedRepository = await prisma.repository.update({
-      where: {
-        id: repository.id,
-      },
-      data: {
-        name: metadata.name,
-        fullName: metadata.fullName,
-        url: metadata.url,
-        description: metadata.description,
-        defaultBranch: metadata.defaultBranch,
-        lastSyncedAt: new Date(),
-      },
-    });
+    const repository = await synchronizeRepository(repositoryId, userId);
 
     res.status(200).json({
       message: 'Repository synchronized successfully',
-      repository: updatedRepository,
+      repository,
     });
   } catch (error) {
     next(error);
