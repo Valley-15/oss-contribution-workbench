@@ -17,6 +17,7 @@ import {
   getIssueById,
   updateIssue,
   deleteIssue,
+  syncIssue,
 } from '../controllers/issues.controller.js';
 
 import {
@@ -128,6 +129,8 @@ router.get(
 router.get('/issues', validateQuery(issuePaginationSchema), getIssues);
 
 router.get('/issues/:id', validateParams(issueIdSchema), getIssueById);
+
+router.post('/issues/:id/sync', validateParams(issueIdSchema), syncIssue);
 
 router.patch(
   '/issues/:id',

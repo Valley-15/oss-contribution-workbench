@@ -22,12 +22,19 @@ export const issueIdSchema = z.object({
 export const issuePaginationSchema = z
   .object({
     page: z.coerce.number().int().min(1).optional(),
+
     limit: z.coerce
       .number()
       .pipe(
         z.union([z.literal(5), z.literal(10), z.literal(20), z.literal(50)]),
       )
       .optional(),
+
+    search: z.string().trim().max(100).optional(),
+
+    platformStatus: z.enum(['OPEN', 'CLOSED']).optional(),
+
+    personalStatus: z.enum(['TODO', 'IN_PROGRESS', 'DONE']).optional(),
   })
   .strict();
 

@@ -8,8 +8,18 @@ import {
   ArrowRight,
   Plus,
   Trash2,
+  Search,
+  RefreshCw,
+  X,
 } from 'lucide-react';
-import { apiGet, apiPatch, ApiError, ApiConnectionError } from '@/lib/api';
+
+import {
+  apiGet,
+  apiPatch,
+  apiPost,
+  ApiError,
+  ApiConnectionError,
+} from '@/lib/api';
 import TrackIssueDialog from '@/components/issues/track-issue-dialog';
 import UntrackIssueDialog from '@/components/issues/untrack-issue-dialog';
 
@@ -24,6 +34,12 @@ type Issue = {
   url: string | null;
   platformStatus: string | null;
   personalStatus: PersonalStatus;
+  labels: string[];
+  assignees: string[];
+  authorLogin: string | null;
+  providerCreatedAt: string | null;
+  providerUpdatedAt: string | null;
+  lastSyncedAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -58,6 +74,11 @@ type RepositoriesResponse = {
 };
 
 type UpdateIssueResponse = {
+  issue: Issue;
+};
+
+type SyncIssueResponse = {
+  message: string;
   issue: Issue;
 };
 
@@ -135,18 +156,51 @@ export default function IssuesPage() {
   const [updatingIssueId, setUpdatingIssueId] = useState<string | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
 
+  const [syncingIssueId, setSyncingIssueId] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncSuccess, setSyncSuccess] = useState<string | null>(null);
+
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  const [platformStatusFilter, setPlatformStatusFilter] = useState('');
+  const [personalStatusFilter, setPersonalStatusFilter] = useState('');
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 350);
+
+    return () => clearTimeout(timeout);
+  }, [searchInput]);
 
   useEffect(() => {
     let active = true;
 
     async function fetchIssueWorkspace() {
       try {
+        const params = new URLSearchParams({
+          page: String(currentPage),
+          limit: String(pageSize),
+        });
+
+        if (debouncedSearch) {
+          params.set('search', debouncedSearch);
+        }
+
+        if (platformStatusFilter) {
+          params.set('platformStatus', platformStatusFilter);
+        }
+
+        if (personalStatusFilter) {
+          params.set('personalStatus', personalStatusFilter);
+        }
+
         const [issuesResponse, repositoriesResponse] = await Promise.all([
-          apiGet<IssuesResponse>(
-            `/issues?page=${currentPage}&limit=${pageSize}`,
-          ),
+          apiGet<IssuesResponse>(`/issues?${params.toString()}`),
           apiGet<RepositoriesResponse>('/repositories'),
         ]);
 
@@ -185,7 +239,54 @@ export default function IssuesPage() {
     return () => {
       active = false;
     };
-  }, [currentPage, pageSize, retryCount]);
+  }, [
+    currentPage,
+    pageSize,
+    debouncedSearch,
+    platformStatusFilter,
+    personalStatusFilter,
+    retryCount,
+  ]);
+
+  async function handleSyncIssue(issueId: string) {
+    if (syncingIssueId) return;
+
+    setSyncingIssueId(issueId);
+    setSyncError(null);
+    setSyncSuccess(null);
+
+    try {
+      const response = await apiPost<SyncIssueResponse>(
+        `/issues/${issueId}/sync`,
+        {},
+      );
+
+      setWorkspace((current) => {
+        if (!current) return current;
+
+        return {
+          ...current,
+          issues: current.issues.map((issue) =>
+            issue.id === issueId ? response.issue : issue,
+          ),
+        };
+      });
+
+      setSyncSuccess('Issue synchronized successfully.');
+    } catch (err) {
+      if (err instanceof ApiError || err instanceof ApiConnectionError) {
+        setSyncError(
+          err instanceof ApiError
+            ? err.message
+            : "Couldn't connect to your workspace. Please try again.",
+        );
+      } else {
+        setSyncError('Unable to synchronize this issue. Please try again.');
+      }
+    } finally {
+      setSyncingIssueId(null);
+    }
+  }
 
   async function handleStatusChange(
     issueId: string,
@@ -424,6 +525,99 @@ export default function IssuesPage() {
           </span>
         </div>
 
+        <div className="grid gap-3 border-b border-[#c9ad7d]/80 px-5 py-4 md:grid-cols-3">
+          <div className="relative">
+            <label
+              htmlFor="issue-search"
+              className="mb-2 block font-serif text-xs font-semibold text-muted"
+            >
+              Search issues
+            </label>
+
+            <Search
+              size={16}
+              className="pointer-events-none absolute left-3 top-[42px] text-muted"
+            />
+
+            <input
+              id="issue-search"
+              type="search"
+              value={searchInput}
+              onChange={(event) => {
+                setSearchInput(event.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Search by title or repository..."
+              className="h-10 w-full rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 pl-9 pr-3 font-serif text-xs text-[#493321] outline-none placeholder:text-muted-soft focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="issue-platform-status"
+              className="mb-2 block font-serif text-xs font-semibold text-muted"
+            >
+              Platform status
+            </label>
+
+            <select
+              id="issue-platform-status"
+              value={platformStatusFilter}
+              onChange={(event) => {
+                setPlatformStatusFilter(event.target.value);
+                setCurrentPage(1);
+              }}
+              className="h-10 w-full cursor-pointer rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 px-3 font-serif text-xs text-[#493321] outline-none focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
+            >
+              <option value="">All platform statuses</option>
+              <option value="OPEN">Open</option>
+              <option value="CLOSED">Closed</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="issue-personal-status"
+              className="mb-2 block font-serif text-xs font-semibold text-muted"
+            >
+              My status
+            </label>
+
+            <select
+              id="issue-personal-status"
+              value={personalStatusFilter}
+              onChange={(event) => {
+                setPersonalStatusFilter(event.target.value);
+                setCurrentPage(1);
+              }}
+              className="h-10 w-full cursor-pointer rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 px-3 font-serif text-xs text-[#493321] outline-none focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
+            >
+              <option value="">All personal statuses</option>
+              <option value="TODO">To do</option>
+              <option value="IN_PROGRESS">In progress</option>
+              <option value="DONE">Done</option>
+            </select>
+          </div>
+
+          {(searchInput || platformStatusFilter || personalStatusFilter) && (
+            <div className="md:col-span-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setDebouncedSearch('');
+                  setPlatformStatusFilter('');
+                  setPersonalStatusFilter('');
+                  setCurrentPage(1);
+                }}
+                className="font-serif text-xs font-semibold text-[#52613a] underline underline-offset-4 hover:text-[#43502f]"
+              >
+                Clear filters
+              </button>
+            </div>
+          )}
+        </div>
+
         {statusError && (
           <p
             role="alert"
@@ -433,27 +627,74 @@ export default function IssuesPage() {
           </p>
         )}
 
+        {syncError && (
+          <p
+            role="alert"
+            className="border-b border-[#b77a62]/60 bg-[#f4dfd3]/60 px-5 py-3 font-serif text-xs text-[#8b4937]"
+          >
+            {syncError}
+          </p>
+        )}
+
+        {syncSuccess && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 border-b border-[#9aaa7b]/60 bg-[#e8ecd9]/70 px-5 py-3 font-serif text-xs text-[#52613a]"
+          >
+            <span>{syncSuccess}</span>
+
+            <button
+              type="button"
+              onClick={() => setSyncSuccess(null)}
+              aria-label="Dismiss success message"
+              title="Dismiss"
+              className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors hover:bg-[#52613a]/10"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+
         {issues.length === 0 ? (
           <div className="flex min-h-[250px] flex-col items-center justify-center px-6 text-center">
             <CircleDot size={25} className="text-muted" />
 
             <h3 className="mt-4 font-serif text-base font-semibold text-[#493321]">
-              No tracked issues yet
+              {searchInput || platformStatusFilter || personalStatusFilter
+                ? 'No matching issues found'
+                : 'No tracked issues yet'}
             </h3>
 
             <p className="mt-2 max-w-sm font-serif text-sm leading-6 text-muted">
-              Find an open-source issue you want to work on and start tracking
-              it here.
+              {searchInput || platformStatusFilter || personalStatusFilter
+                ? 'Try adjusting your search or filters to find the issues you are looking for.'
+                : 'Find an open-source issue you want to work on and start tracking it here.'}
             </p>
 
-            <button
-              type="button"
-              onClick={() => setTrackDialogOpen(true)}
-              className="mt-4 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-3 font-serif text-xs font-semibold text-[#52613a] hover:bg-[#ead8b8]/70 hover:underline"
-            >
-              Track your first issue
-              <Plus size={15} />
-            </button>
+            {searchInput || platformStatusFilter || personalStatusFilter ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchInput('');
+                  setDebouncedSearch('');
+                  setPlatformStatusFilter('');
+                  setPersonalStatusFilter('');
+                  setCurrentPage(1);
+                }}
+                className="mt-4 inline-flex min-h-10 cursor-pointer items-center rounded-md px-3 font-serif text-xs font-semibold text-[#52613a] hover:bg-[#ead8b8]/70 hover:underline"
+              >
+                Clear filters
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setTrackDialogOpen(true)}
+                className="mt-4 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-3 font-serif text-xs font-semibold text-[#52613a] hover:bg-[#ead8b8]/70 hover:underline"
+              >
+                Track your first issue
+                <Plus size={15} />
+              </button>
+            )}
           </div>
         ) : (
           <ul className="divide-y divide-[#c9ad7d]/70">
@@ -477,6 +718,77 @@ export default function IssuesPage() {
                       <p className="mt-1 font-serif text-[13px] text-muted">
                         {repository?.fullName ?? 'Repository unavailable'}
                       </p>
+
+                      {(issue.labels.length > 0 ||
+                        issue.assignees.length > 0 ||
+                        issue.authorLogin ||
+                        issue.providerCreatedAt ||
+                        issue.providerUpdatedAt) && (
+                        <div className="mt-3 flex flex-col gap-2">
+                          {issue.labels.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-serif text-xs font-semibold text-muted">
+                                Labels:
+                              </span>
+
+                              {issue.labels.map((label) => (
+                                <span
+                                  key={label}
+                                  className="inline-flex items-center rounded-full border border-[#c9ad7d] bg-[#f1dfbd]/70 px-2.5 py-1 font-serif text-[11px] font-medium text-[#594323]"
+                                >
+                                  {label}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          {issue.assignees.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-serif text-xs font-semibold text-muted">
+                                Assignees:
+                              </span>
+
+                              {issue.assignees.map((assignee) => (
+                                <span
+                                  key={assignee}
+                                  className="inline-flex items-center rounded-md border border-[#c9ad7d]/80 bg-[#fffaf0]/70 px-2 py-1 font-serif text-[11px] text-[#594323]"
+                                >
+                                  {assignee}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          {(issue.authorLogin ||
+                            issue.providerCreatedAt ||
+                            issue.providerUpdatedAt) && (
+                            <p className="font-serif text-xs text-muted">
+                              {issue.authorLogin && (
+                                <>
+                                  Opened by{' '}
+                                  <span className="font-semibold">
+                                    {issue.authorLogin}
+                                  </span>
+                                </>
+                              )}
+
+                              {issue.providerCreatedAt && (
+                                <>
+                                  {issue.authorLogin ? ' · ' : ''}
+                                  Created {formatDate(issue.providerCreatedAt)}
+                                </>
+                              )}
+
+                              {issue.providerUpdatedAt && (
+                                <>
+                                  {' · '}Updated{' '}
+                                  {formatDate(issue.providerUpdatedAt)}
+                                </>
+                              )}
+                            </p>
+                          )}
+                        </div>
+                      )}
 
                       <div className="mt-4 flex flex-wrap items-center gap-3">
                         <div className="flex flex-wrap items-center gap-2">
@@ -528,6 +840,25 @@ export default function IssuesPage() {
                     </div>
 
                     <div className="flex shrink-0 items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => handleSyncIssue(issue.id)}
+                        disabled={
+                          syncingIssueId !== null ||
+                          updatingIssueId === issue.id
+                        }
+                        aria-label={`Sync issue: ${issue.title}`}
+                        title="Sync issue from GitHub or GitLab"
+                        className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-[#52613a] transition-colors hover:bg-[#f1dfbd] disabled:cursor-wait disabled:opacity-50"
+                      >
+                        <RefreshCw
+                          size={16}
+                          className={
+                            syncingIssueId === issue.id ? 'animate-spin' : ''
+                          }
+                        />
+                      </button>
+
                       {issue.url && (
                         <a
                           href={issue.url}
@@ -544,7 +875,7 @@ export default function IssuesPage() {
                       <button
                         type="button"
                         onClick={() => setIssueToUntrack(issue)}
-                        disabled={isUpdating}
+                        disabled={isUpdating || syncingIssueId === issue.id}
                         aria-label={`Untrack issue: ${issue.title}`}
                         title="Untrack issue"
                         className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-[#92604c] transition-colors hover:bg-[#f1dfbd] hover:text-[#8b4937] disabled:cursor-not-allowed disabled:opacity-50"

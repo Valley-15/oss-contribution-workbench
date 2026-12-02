@@ -1,152 +1,11 @@
 import type { Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { fetchProviderIssue, parseIssueUrl } from '../services/issues/index.js';
 import type {
   CreateIssueInput,
   IssuePaginationInput,
   UpdateIssueInput,
 } from '../validation/issues.js';
-
-type ParsedIssueUrl = {
-  platform: 'GITHUB' | 'GITLAB';
-  repositoryFullName: string;
-  externalId: string;
-  apiUrl: string;
-  issueUrl: string;
-};
-
-type ProviderIssue = {
-  title: string;
-  description: string | null;
-  platformStatus: string;
-  url: string;
-};
-
-function parseIssueUrl(value: string): ParsedIssueUrl | null {
-  try {
-    const parsedUrl = new URL(value);
-    const hostname = parsedUrl.hostname.toLowerCase();
-
-    if (
-      parsedUrl.protocol !== 'https:' ||
-      parsedUrl.port ||
-      parsedUrl.username ||
-      parsedUrl.password
-    ) {
-      return null;
-    }
-
-    const segments = parsedUrl.pathname
-      .split('/')
-      .filter(Boolean)
-      .map((segment) => decodeURIComponent(segment));
-
-    // GitHub: /owner/repository/issues/123
-    if (hostname === 'github.com') {
-      if (
-        segments.length !== 4 ||
-        segments[2].toLowerCase() !== 'issues' ||
-        !/^\d+$/.test(segments[3])
-      ) {
-        return null;
-      }
-
-      const [owner, repository, , issueNumber] = segments;
-
-      if (!owner || !repository || Number(issueNumber) < 1) {
-        return null;
-      }
-
-      return {
-        platform: 'GITHUB',
-        repositoryFullName: `${owner}/${repository}`,
-        externalId: issueNumber,
-        apiUrl: `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repository)}/issues/${issueNumber}`,
-        issueUrl: parsedUrl.toString(),
-      };
-    }
-
-    // GitLab: /group/project/-/issues/123
-    // Also supports nested groups.
-    if (hostname === 'gitlab.com') {
-      const separatorIndex = segments.findIndex((segment) => segment === '-');
-
-      if (
-        separatorIndex < 1 ||
-        segments[separatorIndex + 1]?.toLowerCase() !== 'issues' ||
-        !/^\d+$/.test(segments[separatorIndex + 2] ?? '') ||
-        segments.length !== separatorIndex + 3
-      ) {
-        return null;
-      }
-
-      const repositoryFullName = segments.slice(0, separatorIndex).join('/');
-
-      const issueNumber = segments[separatorIndex + 2];
-
-      if (!repositoryFullName || Number(issueNumber) < 1) {
-        return null;
-      }
-
-      return {
-        platform: 'GITLAB',
-        repositoryFullName,
-        externalId: issueNumber,
-        apiUrl: `https://gitlab.com/api/v4/projects/${encodeURIComponent(repositoryFullName)}/issues/${issueNumber}`,
-        issueUrl: parsedUrl.toString(),
-      };
-    }
-
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchProviderIssue(
-  parsedIssue: ParsedIssueUrl,
-): Promise<ProviderIssue | null> {
-  const response = await fetch(parsedIssue.apiUrl, {
-    headers:
-      parsedIssue.platform === 'GITHUB'
-        ? {
-            Accept: 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-          }
-        : {},
-  });
-
-  if (!response.ok) {
-    throw new Error(`PROVIDER_API_${response.status}`);
-  }
-
-  const data = await response.json();
-
-  if (typeof data.title !== 'string' || typeof data.state !== 'string') {
-    throw new Error('INVALID_PROVIDER_RESPONSE');
-  }
-
-  // GitHub's Issues API also returns pull requests.
-  if (parsedIssue.platform === 'GITHUB' && data.pull_request) {
-    return null;
-  }
-
-  return {
-    title: data.title,
-    description:
-      typeof data.body === 'string'
-        ? data.body
-        : typeof data.description === 'string'
-          ? data.description
-          : null,
-    platformStatus: data.state,
-    url:
-      typeof data.html_url === 'string'
-        ? data.html_url
-        : typeof data.web_url === 'string'
-          ? data.web_url
-          : parsedIssue.issueUrl,
-  };
-}
 
 export async function getIssues(
   req: Request,
@@ -155,21 +14,65 @@ export async function getIssues(
 ) {
   try {
     const query = res.locals.validatedQuery as IssuePaginationInput;
-    const { page, limit } = query;
+
+    const { page, limit, search, platformStatus, personalStatus } = query;
 
     const paginationRequested =
-      req.query.page !== undefined || req.query.limit !== undefined;
+      req.query.page !== undefined ||
+      req.query.limit !== undefined ||
+      req.query.search !== undefined ||
+      req.query.platformStatus !== undefined ||
+      req.query.personalStatus !== undefined;
 
-    const where = {
+    // Base condition: only issues belonging to the logged-in user.
+    const baseWhere = {
       repository: {
         userId: req.session.userId,
       },
     };
 
-    // Preserve existing behaviour for requests without pagination.
+    // Apply search and filters to the displayed results.
+    const where = {
+      ...baseWhere,
+
+      ...(search
+        ? {
+            OR: [
+              {
+                title: {
+                  contains: search,
+                  mode: 'insensitive' as const,
+                },
+              },
+              {
+                repository: {
+                  fullName: {
+                    contains: search,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+
+      ...(platformStatus
+        ? {
+            platformStatus: {
+              equals: platformStatus,
+              mode: 'insensitive' as const,
+            },
+          }
+        : {}),
+
+      ...(personalStatus ? { personalStatus } : {}),
+    };
+
+    // Preserve the original unpaginated response for requests
+    // without pagination, search, or filters.
     if (!paginationRequested) {
       const issues = await prisma.issue.findMany({
-        where,
+        where: baseWhere,
         orderBy: {
           createdAt: 'desc',
         },
@@ -183,38 +86,47 @@ export async function getIssues(
     const pageSize = limit ?? 5;
     const skip = (currentPage - 1) * pageSize;
 
-    // Fetch the requested page and calculate metrics across ALL issues.
-    const [issues, totalItems, completedIssues] = await Promise.all([
-      prisma.issue.findMany({
-        where,
-        orderBy: {
-          createdAt: 'desc',
-        },
-        skip,
-        take: pageSize,
-      }),
-      prisma.issue.count({ where }),
-      prisma.issue.count({
-        where: {
-          ...where,
-          personalStatus: 'DONE',
-        },
-      }),
-    ]);
+    // Displayed results use filters, but summary counts remain global.
+    const [issues, totalItems, totalTrackedIssues, completedIssues] =
+      await Promise.all([
+        prisma.issue.findMany({
+          where,
+          orderBy: {
+            createdAt: 'desc',
+          },
+          skip,
+          take: pageSize,
+        }),
+
+        prisma.issue.count({ where }),
+
+        prisma.issue.count({
+          where: baseWhere,
+        }),
+
+        prisma.issue.count({
+          where: {
+            ...baseWhere,
+            personalStatus: 'DONE',
+          },
+        }),
+      ]);
 
     const totalPages = Math.ceil(totalItems / pageSize);
 
     res.status(200).json({
       issues,
+
       pagination: {
         page: currentPage,
         limit: pageSize,
         totalItems,
         totalPages,
       },
+
       summary: {
-        tracked: totalItems,
-        active: totalItems - completedIssues,
+        tracked: totalTrackedIssues,
+        active: totalTrackedIssues - completedIssues,
         completed: completedIssues,
       },
     });
@@ -374,14 +286,16 @@ export async function createIssue(
     const { url } = req.body as CreateIssueInput;
     const userId = req.session.userId;
 
-    // 1. Parse and validate the public issue URL.
-    const parsedIssue = parseIssueUrl(url);
+    // 1. Parse and validate the provider issue URL.
+    let parsedIssue;
 
-    if (!parsedIssue) {
+    try {
+      parsedIssue = parseIssueUrl(url);
+    } catch {
       res.status(400).json({
         error: {
           code: 'INVALID_ISSUE_URL',
-          message: 'Please provide a valid public GitHub or GitLab issue URL.',
+          message: 'Please provide a valid GitHub or GitLab issue URL.',
         },
       });
       return;
@@ -433,23 +347,94 @@ export async function createIssue(
       return;
     }
 
-    // 4. Fetch issue information from GitHub or GitLab.
-    let providerIssue: ProviderIssue | null;
+    // 4. Fetch authenticated issue information from the provider.
+    let providerIssue;
 
     try {
-      providerIssue = await fetchProviderIssue(parsedIssue);
+      providerIssue = await fetchProviderIssue(parsedIssue, userId as string);
     } catch (error) {
-      const message = error instanceof Error ? error.message : '';
+      const code = error instanceof Error ? error.message : '';
 
-      if (message === 'PROVIDER_API_404') {
-        res.status(404).json({
+      if (code === 'GITHUB_PULL_REQUEST_NOT_ISSUE') {
+        res.status(400).json({
           error: {
-            code: 'PROVIDER_ISSUE_NOT_FOUND',
-            message: 'This issue could not be found on GitHub or GitLab.',
+            code: 'PULL_REQUEST_NOT_SUPPORTED',
+            message: 'This URL points to a pull request, not an issue.',
           },
         });
         return;
       }
+
+      if (code === 'PROVIDER_ISSUE_NOT_FOUND') {
+        res.status(404).json({
+          error: {
+            code: 'PROVIDER_ISSUE_NOT_FOUND',
+            message: 'This issue could not be found or accessed.',
+          },
+        });
+        return;
+      }
+
+      if (code === 'GITHUB_NOT_CONNECTED' || code === 'GITLAB_NOT_CONNECTED') {
+        res.status(409).json({
+          error: {
+            code,
+            message: `Connect your ${parsedIssue.platform === 'GITHUB' ? 'GitHub' : 'GitLab'} account in Settings to track this issue.`,
+          },
+        });
+        return;
+      }
+
+      if (
+        code === 'GITHUB_REAUTH_REQUIRED' ||
+        code === 'GITLAB_REAUTH_REQUIRED'
+      ) {
+        res.status(409).json({
+          error: {
+            code,
+            message: `Reconnect your ${parsedIssue.platform === 'GITHUB' ? 'GitHub' : 'GitLab'} account in Settings.`,
+          },
+        });
+        return;
+      }
+
+      if (code === 'GITHUB_ACCESS_DENIED' || code === 'GITLAB_ACCESS_DENIED') {
+        res.status(403).json({
+          error: {
+            code,
+            message:
+              'Your connected account does not have permission to access this issue.',
+          },
+        });
+        return;
+      }
+
+      if (code === 'PROVIDER_RATE_LIMITED') {
+        res.status(429).json({
+          error: {
+            code,
+            message:
+              'The provider API rate limit has been reached. Please try again later.',
+          },
+        });
+        return;
+      }
+
+      if (
+        code === 'GITHUB_AUTHENTICATION_FAILED' ||
+        code === 'GITLAB_AUTHENTICATION_FAILED'
+      ) {
+        res.status(502).json({
+          error: {
+            code,
+            message:
+              'Provider authentication failed. Please reconnect your account in Settings.',
+          },
+        });
+        return;
+      }
+
+      console.error('Issue provider fetch failed:', error);
 
       res.status(502).json({
         error: {
@@ -461,26 +446,24 @@ export async function createIssue(
       return;
     }
 
-    if (!providerIssue) {
-      res.status(400).json({
-        error: {
-          code: 'PULL_REQUEST_NOT_SUPPORTED',
-          message: 'This URL points to a pull request, not an issue.',
-        },
-      });
-      return;
-    }
-
-    // 5. Save the issue and its activity together.
+    // 5. Save provider metadata and activity together.
     const result = await prisma.$transaction(async (tx) => {
       const issue = await tx.issue.create({
         data: {
-          externalId: parsedIssue.externalId,
+          externalId: providerIssue.externalId,
           title: providerIssue.title,
           description: providerIssue.description,
           url: providerIssue.url,
           platformStatus: providerIssue.platformStatus,
           personalStatus: 'TODO',
+
+          labels: providerIssue.labels,
+          assignees: providerIssue.assignees,
+          authorLogin: providerIssue.authorLogin,
+          providerCreatedAt: providerIssue.providerCreatedAt,
+          providerUpdatedAt: providerIssue.providerUpdatedAt,
+          lastSyncedAt: new Date(),
+
           repositoryId: repository.id,
         },
       });
@@ -501,6 +484,176 @@ export async function createIssue(
     res.status(201).json({
       message: 'Issue tracking started',
       ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function syncIssue(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const issueId = req.params.id as string;
+    const userId = req.session.userId;
+
+    // 1. Find the issue and verify ownership.
+    const existingIssue = await prisma.issue.findFirst({
+      where: {
+        id: issueId,
+        repository: {
+          userId,
+        },
+      },
+      include: {
+        repository: {
+          select: {
+            platform: true,
+            fullName: true,
+          },
+        },
+      },
+    });
+
+    if (!existingIssue) {
+      res.status(404).json({
+        error: {
+          code: 'ISSUE_NOT_FOUND',
+          message: 'Issue not found.',
+        },
+      });
+      return;
+    }
+
+    if (!existingIssue.externalId || !existingIssue.url) {
+      res.status(400).json({
+        error: {
+          code: 'ISSUE_SYNC_UNAVAILABLE',
+          message: 'This issue cannot be synchronized.',
+        },
+      });
+      return;
+    }
+
+    // 2. Parse its original provider URL.
+    const parsedIssue = parseIssueUrl(existingIssue.url);
+
+    if (
+      parsedIssue.platform !== existingIssue.repository.platform ||
+      parsedIssue.externalId !== existingIssue.externalId
+    ) {
+      res.status(400).json({
+        error: {
+          code: 'ISSUE_SYNC_INVALID',
+          message: 'The stored issue information is invalid.',
+        },
+      });
+      return;
+    }
+
+    // 3. Fetch the latest provider information.
+    let providerIssue;
+
+    try {
+      providerIssue = await fetchProviderIssue(parsedIssue, userId as string);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+
+      if (code === 'PROVIDER_ISSUE_NOT_FOUND') {
+        res.status(404).json({
+          error: {
+            code,
+            message:
+              'This issue could not be found or accessed. Your tracked record has been preserved.',
+          },
+        });
+        return;
+      }
+
+      if (
+        code === 'GITHUB_NOT_CONNECTED' ||
+        code === 'GITLAB_NOT_CONNECTED' ||
+        code === 'GITHUB_REAUTH_REQUIRED' ||
+        code === 'GITLAB_REAUTH_REQUIRED'
+      ) {
+        res.status(409).json({
+          error: {
+            code,
+            message: 'Reconnect your provider account in Settings.',
+          },
+        });
+        return;
+      }
+
+      if (code === 'GITHUB_ACCESS_DENIED' || code === 'GITLAB_ACCESS_DENIED') {
+        res.status(403).json({
+          error: {
+            code,
+            message:
+              'Your connected account does not have permission to access this issue.',
+          },
+        });
+        return;
+      }
+
+      if (code === 'PROVIDER_RATE_LIMITED') {
+        res.status(429).json({
+          error: {
+            code,
+            message: 'Provider API rate limit reached. Try again later.',
+          },
+        });
+        return;
+      }
+
+      if (
+        code === 'GITHUB_AUTHENTICATION_FAILED' ||
+        code === 'GITLAB_AUTHENTICATION_FAILED'
+      ) {
+        res.status(502).json({
+          error: {
+            code,
+            message: 'Provider authentication failed. Reconnect your account.',
+          },
+        });
+        return;
+      }
+
+      console.error('Issue synchronization failed:', error);
+
+      res.status(502).json({
+        error: {
+          code: 'PROVIDER_API_ERROR',
+          message: 'Could not synchronize this issue. Please try again later.',
+        },
+      });
+      return;
+    }
+
+    // 4. Update provider metadata only.
+    const issue = await prisma.issue.update({
+      where: {
+        id: existingIssue.id,
+      },
+      data: {
+        title: providerIssue.title,
+        description: providerIssue.description,
+        url: providerIssue.url,
+        platformStatus: providerIssue.platformStatus,
+        labels: providerIssue.labels,
+        assignees: providerIssue.assignees,
+        authorLogin: providerIssue.authorLogin,
+        providerCreatedAt: providerIssue.providerCreatedAt,
+        providerUpdatedAt: providerIssue.providerUpdatedAt,
+        lastSyncedAt: new Date(),
+      },
+    });
+
+    res.status(200).json({
+      message: 'Issue synchronized successfully.',
+      issue,
     });
   } catch (error) {
     next(error);
