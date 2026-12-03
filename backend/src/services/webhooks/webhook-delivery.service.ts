@@ -91,12 +91,14 @@ export async function recoverStaleWebhookDeliveries(
 
 export async function markWebhookDeliveryProcessed(
   id: string,
+  lockedAt: Date,
   status: 'PROCESSED' | 'IGNORED' = 'PROCESSED',
 ): Promise<void> {
   await prisma.webhookDelivery.updateMany({
     where: {
       id,
       status: 'PROCESSING',
+      lockedAt,
     },
     data: {
       status,
@@ -110,6 +112,7 @@ export async function markWebhookDeliveryProcessed(
 
 export async function markWebhookDeliveryFailed(
   id: string,
+  lockedAt: Date,
   error: unknown,
   retryDelayMs: number,
 ): Promise<void> {
@@ -135,5 +138,6 @@ export async function markWebhookDeliveryFailed(
     WHERE
       "id" = ${id}
       AND "status" = 'PROCESSING'::"WebhookDeliveryStatus"
+      AND "lockedAt" = ${lockedAt}
   `;
 }

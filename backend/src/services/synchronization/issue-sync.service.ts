@@ -114,21 +114,51 @@ export async function synchronizeIssue(issueId: string, userId: string) {
 
   // 4. Update provider metadata only.
   // personalStatus is intentionally preserved.
-  return prisma.issue.update({
-    where: {
-      id: existingIssue.id,
-    },
-    data: {
-      title: providerIssue.title,
-      description: providerIssue.description,
-      url: providerIssue.url,
-      platformStatus: providerIssue.platformStatus,
-      labels: providerIssue.labels,
-      assignees: providerIssue.assignees,
-      authorLogin: providerIssue.authorLogin,
-      providerCreatedAt: providerIssue.providerCreatedAt,
-      providerUpdatedAt: providerIssue.providerUpdatedAt,
-      lastSyncedAt: new Date(),
-    },
+  if (providerIssue.providerUpdatedAt) {
+    await prisma.issue.updateMany({
+      where: {
+        id: existingIssue.id,
+        OR: [
+          { providerUpdatedAt: null },
+          {
+            providerUpdatedAt: {
+              lte: providerIssue.providerUpdatedAt,
+            },
+          },
+        ],
+      },
+      data: {
+        title: providerIssue.title,
+        description: providerIssue.description,
+        url: providerIssue.url,
+        platformStatus: providerIssue.platformStatus,
+        labels: providerIssue.labels,
+        assignees: providerIssue.assignees,
+        authorLogin: providerIssue.authorLogin,
+        providerCreatedAt: providerIssue.providerCreatedAt,
+        providerUpdatedAt: providerIssue.providerUpdatedAt,
+        lastSyncedAt: new Date(),
+      },
+    });
+  } else if (!existingIssue.providerUpdatedAt) {
+    await prisma.issue.update({
+      where: { id: existingIssue.id },
+      data: {
+        title: providerIssue.title,
+        description: providerIssue.description,
+        url: providerIssue.url,
+        platformStatus: providerIssue.platformStatus,
+        labels: providerIssue.labels,
+        assignees: providerIssue.assignees,
+        authorLogin: providerIssue.authorLogin,
+        providerCreatedAt: providerIssue.providerCreatedAt,
+        providerUpdatedAt: null,
+        lastSyncedAt: new Date(),
+      },
+    });
+  }
+
+  return prisma.issue.findUniqueOrThrow({
+    where: { id: existingIssue.id },
   });
 }

@@ -203,7 +203,7 @@ async function processDelivery(
   try {
     const status = await processGitLabEvent(delivery);
 
-    await markWebhookDeliveryProcessed(delivery.id, status);
+    await markWebhookDeliveryProcessed(delivery.id, delivery.lockedAt, status);
 
     console.info(
       `GitLab webhook ${status.toLowerCase()}: ${delivery.eventType} (${delivery.deliveryId})`,
@@ -212,6 +212,7 @@ async function processDelivery(
     try {
       await markWebhookDeliveryFailed(
         delivery.id,
+        delivery.lockedAt,
         error,
         getRetryDelay(delivery.attempts),
       );

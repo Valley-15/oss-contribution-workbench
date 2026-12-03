@@ -243,7 +243,7 @@ async function processDelivery(
   try {
     const status = await processGitHubEvent(delivery);
 
-    await markWebhookDeliveryProcessed(delivery.id, status);
+    await markWebhookDeliveryProcessed(delivery.id, delivery.lockedAt, status);
 
     console.info(
       `GitHub webhook ${status.toLowerCase()}: ${delivery.eventType} (${delivery.deliveryId})`,
@@ -252,7 +252,12 @@ async function processDelivery(
     const retryDelay = getRetryDelay(delivery.attempts);
 
     try {
-      await markWebhookDeliveryFailed(delivery.id, error, retryDelay);
+      await markWebhookDeliveryFailed(
+        delivery.id,
+        delivery.lockedAt,
+        error,
+        retryDelay,
+      );
     } catch (markError) {
       console.error(
         `Failed to update GitHub webhook delivery status: ${delivery.deliveryId}`,

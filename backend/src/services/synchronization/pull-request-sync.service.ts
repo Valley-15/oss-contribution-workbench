@@ -20,6 +20,7 @@ export async function synchronizePullRequest(
       id: true,
       externalId: true,
       url: true,
+      providerUpdatedAt: true,
       repository: {
         select: {
           fullName: true,
@@ -142,32 +143,59 @@ export async function synchronizePullRequest(
 
   // Update provider-controlled fields only.
   // workflowStatus is intentionally preserved.
-  return prisma.pullRequest.update({
+  // Older provider responses must not overwrite newer database data.
+
+  const updateData = {
+    title: providerData.title,
+    description: providerData.description,
+    url: providerData.url,
+
+    platformStatus: providerData.platformStatus,
+    reviewStatus: providerData.reviewStatus,
+
+    authorLogin: providerData.authorLogin,
+    labels: providerData.labels,
+    reviewers: providerData.reviewers,
+    headRepositoryFullName: providerData.headRepositoryFullName,
+    headBranch: providerData.headBranch,
+    baseBranch: providerData.baseBranch,
+    isDraft: providerData.isDraft,
+
+    providerCreatedAt: providerData.providerCreatedAt,
+    providerUpdatedAt: providerData.providerUpdatedAt,
+    mergedAt: providerData.mergedAt,
+    closedAt: providerData.closedAt,
+
+    lastSyncedAt: new Date(),
+  };
+
+  if (providerData.providerUpdatedAt) {
+    await prisma.pullRequest.updateMany({
+      where: {
+        id: existingPullRequest.id,
+        OR: [
+          { providerUpdatedAt: null },
+          {
+            providerUpdatedAt: {
+              lte: providerData.providerUpdatedAt,
+            },
+          },
+        ],
+      },
+      data: updateData,
+    });
+  } else if (!existingPullRequest.providerUpdatedAt) {
+    await prisma.pullRequest.update({
+      where: {
+        id: existingPullRequest.id,
+      },
+      data: updateData,
+    });
+  }
+
+  return prisma.pullRequest.findUniqueOrThrow({
     where: {
       id: existingPullRequest.id,
-    },
-    data: {
-      title: providerData.title,
-      description: providerData.description,
-      url: providerData.url,
-
-      platformStatus: providerData.platformStatus,
-      reviewStatus: providerData.reviewStatus,
-
-      authorLogin: providerData.authorLogin,
-      labels: providerData.labels,
-      reviewers: providerData.reviewers,
-      headRepositoryFullName: providerData.headRepositoryFullName,
-      headBranch: providerData.headBranch,
-      baseBranch: providerData.baseBranch,
-      isDraft: providerData.isDraft,
-
-      providerCreatedAt: providerData.providerCreatedAt,
-      providerUpdatedAt: providerData.providerUpdatedAt,
-      mergedAt: providerData.mergedAt,
-      closedAt: providerData.closedAt,
-
-      lastSyncedAt: new Date(),
     },
   });
 }
