@@ -11,6 +11,7 @@ import {
   stopSyncScheduler,
 } from './services/synchronization/sync-scheduler.js';
 import { prisma } from './lib/prisma.js';
+import webhookRouter from './routes/webhook.routes.js';
 
 const app = express();
 
@@ -21,6 +22,16 @@ app.use(
     origin: 'http://localhost:3000',
     credentials: true,
   }),
+);
+
+// Provider webhooks are public endpoints authenticated by their signatures/tokens.
+app.use(
+  '/api/webhooks',
+  express.raw({
+    type: 'application/json',
+    limit: '1mb',
+  }),
+  webhookRouter,
 );
 
 app.use('/api/v1', csrfProtection);

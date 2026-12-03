@@ -65,6 +65,19 @@ enum SyncJobStatus {
   FAILED
 }
 
+enum WebhookProvider {
+  GITHUB
+  GITLAB
+}
+
+enum WebhookDeliveryStatus {
+  RECEIVED
+  PROCESSING
+  PROCESSED
+  FAILED
+  IGNORED
+}
+
 model User {
   id           String   @id @default(uuid())
   name         String
@@ -289,10 +302,11 @@ model PasswordResetToken {
 }
 
 model SyncJob {
-  id           String           @id @default(uuid())
-  resourceType SyncResourceType
-  resourceId   String           @unique
-  status       SyncJobStatus    @default(PENDING)
+  id             String           @id @default(uuid())
+  resourceType   SyncResourceType
+  resourceId     String           @unique
+  status         SyncJobStatus    @default(PENDING)
+  rerunRequested Boolean          @default(false)
 
   nextRunAt   DateTime @default(now())
   attempts    Int      @default(0)
@@ -310,4 +324,29 @@ model SyncJob {
   @@index([status, nextRunAt])
   @@index([status, lockedAt])
   @@index([resourceType])
+}
+
+model WebhookDelivery {
+  id         String                @id @default(uuid())
+  provider   WebhookProvider
+  deliveryId String
+  eventType  String
+  action     String?
+  payload    Json
+  status     WebhookDeliveryStatus @default(RECEIVED)
+
+  attempts      Int       @default(0)
+  maxAttempts   Int       @default(5)
+  lockedAt      DateTime?
+  receivedAt    DateTime  @default(now())
+  processedAt   DateTime?
+  nextAttemptAt DateTime?
+  lastError     String?   @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([provider, deliveryId])
+  @@index([status, nextAttemptAt])
+  @@index([provider, eventType, receivedAt])
 }

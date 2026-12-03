@@ -133,24 +133,28 @@ export async function executeSyncJob(job: ClaimedSyncJob): Promise<void> {
   try {
     await synchronizeResource(job);
 
-    const result = await prisma.syncJob.updateMany({
-      where: {
-        id: job.id,
-        status: 'RUNNING',
-        lockedAt: job.lockedAt,
-      },
-      data: {
-        status: 'PENDING',
-        attempts: 0,
-        nextRunAt: new Date(Date.now() + SYNC_INTERVAL_MS),
-        lockedAt: null,
-        heartbeatAt: null,
-        completedAt: new Date(),
-        lastError: null,
-      },
-    });
+    const result = await prisma.$executeRaw`
+      UPDATE "SyncJob"
+      SET
+        "status" = 'PENDING'::"SyncJobStatus",
+        "attempts" = 0,
+        "nextRunAt" = CASE
+          WHEN "rerunRequested" = TRUE THEN NOW()
+          ELSE NOW() + (${SYNC_INTERVAL_MS} * INTERVAL '1 millisecond')
+        END,
+        "rerunRequested" = FALSE,
+        "lockedAt" = NULL,
+        "heartbeatAt" = NULL,
+        "completedAt" = NOW(),
+        "lastError" = NULL,
+        "updatedAt" = NOW()
+      WHERE
+        "id" = ${job.id}
+        AND "status" = 'RUNNING'::"SyncJobStatus"
+        AND "lockedAt" = ${job.lockedAt}
+    `;
 
-    if (result.count === 0) {
+    if (result === 0) {
       console.warn(
         `Synchronization result ignored because job lock was lost: ${job.id}`,
       );
@@ -168,36 +172,86 @@ export async function executeSyncJob(job: ClaimedSyncJob): Promise<void> {
     const hasAttemptsRemaining = job.attempts < job.maxAttempts;
     const shouldRetry = retryable && hasAttemptsRemaining;
 
-    const result = await prisma.syncJob.updateMany({
-      where: {
-        id: job.id,
-        status: 'RUNNING',
-        lockedAt: job.lockedAt,
-      },
-      data: {
-        status: shouldRetry ? 'PENDING' : 'FAILED',
-        nextRunAt: shouldRetry
-          ? new Date(Date.now() + getRetryDelay(job.attempts))
-          : new Date(),
-        lockedAt: null,
-        heartbeatAt: null,
-        completedAt: shouldRetry ? null : new Date(),
-        lastError: message,
-      },
-    });
+    const retryDelayMs = getRetryDelay(job.attempts);
 
-    if (result.count === 0) {
+    const result = await prisma.$queryRaw<
+      {
+        status: 'PENDING' | 'FAILED';
+        rerunWasRequested: boolean;
+      }[]
+    >`
+      WITH current_job AS (
+        SELECT
+          "id",
+          "rerunRequested"
+        FROM "SyncJob"
+        WHERE
+          "id" = ${job.id}
+          AND "status" = 'RUNNING'::"SyncJobStatus"
+          AND "lockedAt" = ${job.lockedAt}
+        FOR UPDATE
+      ),
+      updated_job AS (
+        UPDATE "SyncJob" AS job
+        SET
+          "status" = CASE
+            WHEN current_job."rerunRequested" = TRUE OR ${shouldRetry}
+              THEN 'PENDING'::"SyncJobStatus"
+            ELSE 'FAILED'::"SyncJobStatus"
+          END,
+          "attempts" = CASE
+            WHEN current_job."rerunRequested" = TRUE
+              THEN 0
+            ELSE job."attempts"
+          END,
+          "nextRunAt" = CASE
+            WHEN current_job."rerunRequested" = TRUE
+              THEN NOW()
+            WHEN ${shouldRetry}
+              THEN NOW() + (
+                ${retryDelayMs} * INTERVAL '1 millisecond'
+              )
+            ELSE NOW()
+          END,
+          "rerunRequested" = FALSE,
+          "lockedAt" = NULL,
+          "heartbeatAt" = NULL,
+          "completedAt" = CASE
+            WHEN current_job."rerunRequested" = TRUE OR ${shouldRetry}
+              THEN NULL
+            ELSE NOW()
+          END,
+          "lastError" = ${message},
+          "updatedAt" = NOW()
+        FROM current_job
+        WHERE job."id" = current_job."id"
+        RETURNING
+          job."status",
+          current_job."rerunRequested" AS "rerunWasRequested"
+      )
+      SELECT "status", "rerunWasRequested"
+      FROM updated_job
+    `;
+
+    if (result.length === 0) {
       console.warn(
         `Failure result ignored because job lock was lost: ${job.id}`,
       );
       return;
     }
 
-    if (shouldRetry) {
-      console.warn(
-        `Synchronization will retry in ${getRetryDelay(job.attempts) / 1000} seconds: ${job.resourceType} ${job.resourceId}`,
-        error,
-      );
+    if (result[0].status === 'PENDING') {
+      if (result[0].rerunWasRequested) {
+        console.warn(
+          `Synchronization failed, but a requested rerun was scheduled immediately: ${job.resourceType} ${job.resourceId}`,
+          error,
+        );
+      } else {
+        console.warn(
+          `Synchronization will retry in ${retryDelayMs / 1000} seconds: ${job.resourceType} ${job.resourceId}`,
+          error,
+        );
+      }
     } else {
       console.error(
         `Synchronization permanently failed: ${job.resourceType} ${job.resourceId}`,

@@ -137,3 +137,78 @@ export async function recoverStaleSyncJobs(
       )
   `;
 }
+
+export async function scheduleImmediateSync(
+  resourceType: 'REPOSITORY' | 'ISSUE' | 'PULL_REQUEST',
+  resourceId: string,
+): Promise<void> {
+  // Atomically create or wake the synchronization job.
+  //
+  // PENDING: run immediately.
+  // RUNNING: request another run after the current run finishes.
+  // FAILED: reset the job and give it another opportunity.
+  await prisma.$executeRaw`
+    INSERT INTO "SyncJob" (
+      "id",
+      "resourceType",
+      "resourceId",
+      "nextRunAt",
+      "updatedAt"
+    )
+    VALUES (
+      gen_random_uuid()::text,
+      ${resourceType}::"SyncResourceType",
+      ${resourceId},
+      NOW(),
+      NOW()
+    )
+    ON CONFLICT ("resourceId")
+    DO UPDATE SET
+      "status" = CASE
+        WHEN "SyncJob"."status" = 'FAILED'::"SyncJobStatus"
+          THEN 'PENDING'::"SyncJobStatus"
+        ELSE "SyncJob"."status"
+      END,
+      "attempts" = CASE
+        WHEN "SyncJob"."status" = 'FAILED'::"SyncJobStatus"
+          THEN 0
+        ELSE "SyncJob"."attempts"
+      END,
+      "nextRunAt" = CASE
+        WHEN "SyncJob"."status" IN (
+          'PENDING'::"SyncJobStatus",
+          'FAILED'::"SyncJobStatus"
+        )
+          THEN NOW()
+        ELSE "SyncJob"."nextRunAt"
+      END,
+      "rerunRequested" = CASE
+        WHEN "SyncJob"."status" = 'RUNNING'::"SyncJobStatus"
+          THEN TRUE
+        WHEN "SyncJob"."status" = 'FAILED'::"SyncJobStatus"
+          THEN FALSE
+        ELSE "SyncJob"."rerunRequested"
+      END,
+      "lockedAt" = CASE
+        WHEN "SyncJob"."status" = 'FAILED'::"SyncJobStatus"
+          THEN NULL
+        ELSE "SyncJob"."lockedAt"
+      END,
+      "heartbeatAt" = CASE
+        WHEN "SyncJob"."status" = 'FAILED'::"SyncJobStatus"
+          THEN NULL
+        ELSE "SyncJob"."heartbeatAt"
+      END,
+      "completedAt" = CASE
+        WHEN "SyncJob"."status" = 'FAILED'::"SyncJobStatus"
+          THEN NULL
+        ELSE "SyncJob"."completedAt"
+      END,
+      "lastError" = CASE
+        WHEN "SyncJob"."status" = 'FAILED'::"SyncJobStatus"
+          THEN NULL
+        ELSE "SyncJob"."lastError"
+      END,
+      "updatedAt" = NOW()
+  `;
+}
