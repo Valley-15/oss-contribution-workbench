@@ -6,6 +6,7 @@ import {
 
 import { executeSyncJob } from './sync-worker.js';
 import { processGitHubWebhookDeliveries } from '../webhooks/github-webhook-processor.js';
+import { processGitLabWebhookDeliveries } from '../webhooks/gitlab-webhook-processor.js';
 
 const SCHEDULER_INTERVAL_MS = 60 * 1000;
 const JOB_BATCH_SIZE = 3;
@@ -29,6 +30,14 @@ async function processSyncJobs(): Promise<void> {
       await processGitHubWebhookDeliveries();
     } catch (error) {
       console.error('GitHub webhook processor encountered an error:', error);
+    }
+
+    // Process GitLab webhook deliveries independently.
+    // A webhook processing failure must not stop normal synchronization.
+    try {
+      await processGitLabWebhookDeliveries();
+    } catch (error) {
+      console.error('GitLab webhook processor encountered an error:', error);
     }
 
     // Continue with the existing synchronization workflow.
