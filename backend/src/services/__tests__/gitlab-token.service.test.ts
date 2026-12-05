@@ -179,3 +179,67 @@ test('propagates GitLab refresh failures without updating stored tokens', async 
     },
   );
 });
+
+test('refreshes an access token that expires within the one-minute buffer', async (t) => {
+  const connection = createConnection({
+    tokenExpiresAt: new Date(Date.now() + 30_000),
+  });
+
+  await withPrismaMocks(
+    async () => connection,
+    async () => connection,
+    async () => {
+      t.mock.method(globalThis, 'fetch', async () =>
+        createGitLabTokenResponse(),
+      );
+
+      const result = await getValidGitLabAccessToken(USER_ID);
+
+      assert.equal(result, 'new-access-token');
+    },
+  );
+});
+
+test('shares one refresh operation across concurrent requests for the same user', async (t) => {
+  const connection = createConnection();
+
+  let lookupCount = 0;
+  let fetchCount = 0;
+  let updateCount = 0;
+
+  await withPrismaMocks(
+    async () => {
+      lookupCount += 1;
+      return connection;
+    },
+    async () => {
+      updateCount += 1;
+      return connection;
+    },
+    async () => {
+      t.mock.method(globalThis, 'fetch', async () => {
+        fetchCount += 1;
+
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        return createGitLabTokenResponse();
+      });
+
+      const results = await Promise.all([
+        getValidGitLabAccessToken(USER_ID),
+        getValidGitLabAccessToken(USER_ID),
+        getValidGitLabAccessToken(USER_ID),
+      ]);
+
+      assert.deepEqual(results, [
+        'new-access-token',
+        'new-access-token',
+        'new-access-token',
+      ]);
+
+      assert.equal(fetchCount, 1);
+      assert.equal(updateCount, 1);
+      assert.equal(lookupCount, 4);
+    },
+  );
+});

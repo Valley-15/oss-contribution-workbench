@@ -111,6 +111,15 @@ function formatIssueStatus(status: Issue['personalStatus']) {
   }
 }
 
+function getIssueStatusTooltip(status: Issue['personalStatus']) {
+  switch (status) {
+    case 'IN_PROGRESS':
+      return 'This issue is currently in progress. You can update your personal status from the Issues page.';
+    default:
+      return undefined;
+  }
+}
+
 function formatPullRequestStatus(pr: PullRequest) {
   if (pr.platformStatus === 'MERGED') return 'Merged';
   if (pr.platformStatus === 'CLOSED') return 'Closed';
@@ -124,6 +133,19 @@ function formatPullRequestStatus(pr: PullRequest) {
       return 'Reviewed';
     default:
       return 'Awaiting review';
+  }
+}
+
+function getPullRequestStatusTooltip(status: PullRequest['reviewStatus']) {
+  switch (status) {
+    case 'PENDING':
+      return 'This pull request is waiting for a review from a maintainer or collaborator.';
+    case 'APPROVED':
+      return 'A reviewer has approved this pull request.';
+    case 'CHANGES_REQUESTED':
+      return 'A reviewer has requested changes before this pull request can be approved.';
+    case 'COMMENTED':
+      return 'A reviewer has submitted comments on this pull request.';
   }
 }
 
@@ -531,7 +553,9 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  <StatusLabel tooltip="This shows your personal progress on the issue. You can change it from the Issues page.">
+                  <StatusLabel
+                    tooltip={getIssueStatusTooltip(issue.personalStatus)}
+                  >
                     My status: {formatIssueStatus(issue.personalStatus)}
                   </StatusLabel>
                 </div>
@@ -572,7 +596,11 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  <StatusLabel>{formatPullRequestStatus(pr)}</StatusLabel>
+                  <StatusLabel
+                    tooltip={getPullRequestStatusTooltip(pr.reviewStatus)}
+                  >
+                    {formatPullRequestStatus(pr)}
+                  </StatusLabel>
                 </div>
               ))}
             </div>
