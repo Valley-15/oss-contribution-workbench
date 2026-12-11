@@ -37,6 +37,8 @@ import {
   deleteContribution,
 } from '../controllers/contributions.controller.js';
 
+import { getAnalytics } from '../controllers/analytics.controller.js';
+
 import {
   validateBody,
   validateParams,
@@ -87,6 +89,9 @@ router.get('/health', getHealth);
 
 // All resource routes below require authentication.
 router.use(authenticate);
+
+// Analytics
+router.get('/analytics', getAnalytics);
 
 // Repositories
 router.post(

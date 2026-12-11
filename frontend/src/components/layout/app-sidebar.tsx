@@ -160,7 +160,7 @@ export default function AppSidebar({ collapsed, onToggle }: AppSidebarProps) {
           </nav>
         </div>
 
-        <div className="mt-auto shrink-0 pt-0 pb-4">
+        <div className="mt-auto shrink-0 pt-1 pb-4">
           {!collapsed && (
             <Image
               src="/artwork/divider.png"
