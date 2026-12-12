@@ -22,6 +22,7 @@ export type ProviderPullRequest = {
   reviewStatus: PullRequestReviewStatus;
 
   authorLogin: string | null;
+  authorProviderId: string | null;
 
   labels: string[];
   reviewers: string[];

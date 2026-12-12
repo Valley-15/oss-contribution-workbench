@@ -206,6 +206,60 @@ export async function createPullRequest(
     // Fetch authoritative information from GitHub or GitLab.
     const providerData = await fetchProviderPullRequest(parsedUrl, userId);
 
+    // Verify that the pull request was created by the connected account.
+    const connectedAccount =
+      parsedUrl.platform === 'GITHUB'
+        ? await prisma.gitHubConnection.findUnique({
+            where: { userId },
+            select: { githubUserId: true },
+          })
+        : await prisma.gitLabConnection.findUnique({
+            where: { userId },
+            select: { gitlabUserId: true },
+          });
+
+    if (!connectedAccount) {
+      res.status(409).json({
+        error: {
+          code:
+            parsedUrl.platform === 'GITHUB'
+              ? 'GITHUB_NOT_CONNECTED'
+              : 'GITLAB_NOT_CONNECTED',
+          message: `Connect your ${parsedUrl.platform === 'GITHUB' ? 'GitHub' : 'GitLab'} account before tracking this pull request.`,
+        },
+      });
+      return;
+    }
+
+    const connectedAccountId =
+      'githubUserId' in connectedAccount
+        ? connectedAccount.githubUserId
+        : connectedAccount.gitlabUserId;
+
+    // A missing provider author ID means ownership cannot be verified.
+    if (!providerData.authorProviderId) {
+      res.status(422).json({
+        error: {
+          code: 'PULL_REQUEST_AUTHOR_UNVERIFIED',
+          message:
+            "We couldn't verify who created this pull request. Please try again later.",
+        },
+      });
+      return;
+    }
+
+    // Only allow pull requests created by the connected account.
+    if (providerData.authorProviderId !== connectedAccountId) {
+      res.status(403).json({
+        error: {
+          code: 'PULL_REQUEST_NOT_OWNED',
+          message:
+            'You can only track pull requests created by your connected account.',
+        },
+      });
+      return;
+    }
+
     // Prevent duplicate tracking before attempting creation.
     const existingPullRequest = await prisma.pullRequest.findFirst({
       where: {
@@ -242,6 +296,7 @@ export async function createPullRequest(
           workflowStatus: getInitialWorkflowStatus(providerData.platformStatus),
 
           authorLogin: providerData.authorLogin,
+          authorProviderId: providerData.authorProviderId,
           labels: providerData.labels,
           reviewers: providerData.reviewers,
           headRepositoryFullName: providerData.headRepositoryFullName,

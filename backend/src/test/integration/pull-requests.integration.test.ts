@@ -97,10 +97,14 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
   const githubRepositoryName = `github-${randomUUID()}`;
   const gitlabRepositoryName = `gitlab-${randomUUID()}`;
 
+  const githubConnectedUserId = '123456';
+  const gitlabConnectedUserId = '456789';
+
   const originalGitHubFindUnique = prisma.gitHubConnection.findUnique;
   const originalGitLabFindUnique = prisma.gitLabConnection.findUnique;
 
   prisma.gitHubConnection.findUnique = (async () => ({
+    githubUserId: githubConnectedUserId,
     accessTokenEncrypted: encryptOAuthToken(
       'test-github-access-token',
       'GITHUB',
@@ -111,6 +115,7 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
   })) as unknown as typeof prisma.gitHubConnection.findUnique;
 
   prisma.gitLabConnection.findUnique = (async () => ({
+    gitlabUserId: gitlabConnectedUserId,
     accessTokenEncrypted: encryptOAuthToken('test-gitlab-access-token'),
     tokenExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
   })) as unknown as typeof prisma.gitLabConnection.findUnique;
@@ -233,6 +238,7 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
       updatedAt: string,
       state: 'open' | 'closed',
       mergedAt: string | null = null,
+      authorId: number | null = 123456,
     ) {
       return {
         number: 101,
@@ -245,7 +251,10 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
         updated_at: updatedAt,
         closed_at: state === 'closed' ? updatedAt : null,
         merged_at: mergedAt,
-        user: { login: 'github-author' },
+        user: {
+          ...(authorId !== null ? { id: authorId } : {}),
+          login: 'github-author',
+        },
         labels: [{ name: 'enhancement' }, { name: 'backend' }],
         requested_reviewers: [{ login: 'reviewer-one' }],
         head: {
@@ -268,6 +277,91 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
         user: { login },
       };
     }
+
+    // Reject GitHub PRs created by another account.
+    githubResponses.push(
+      githubPullRequest(
+        'Add authentication',
+        '2026-11-02T10:00:00.000Z',
+        'open',
+        null,
+        999999,
+      ),
+      [githubReview(1, 'APPROVED', 'reviewer-one')],
+    );
+
+    const githubNotOwnedResponse = await originalFetch(
+      `${baseUrl}/api/v1/pull-requests`,
+      {
+        method: 'POST',
+        headers: {
+          ...userHeaders,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          url: githubPullRequestUrl,
+        }),
+      },
+    );
+
+    assert.equal(githubNotOwnedResponse.status, 403);
+
+    const githubNotOwnedResult = await githubNotOwnedResponse.json();
+
+    assert.equal(githubNotOwnedResult.error.code, 'PULL_REQUEST_NOT_OWNED');
+
+    // Reject GitHub PRs when the author ID cannot be verified.
+    githubResponses.push(
+      githubPullRequest(
+        'Add authentication',
+        '2026-11-02T10:00:00.000Z',
+        'open',
+        null,
+        null,
+      ),
+      [githubReview(1, 'APPROVED', 'reviewer-one')],
+    );
+
+    const githubUnverifiedResponse = await originalFetch(
+      `${baseUrl}/api/v1/pull-requests`,
+      {
+        method: 'POST',
+        headers: {
+          ...userHeaders,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          url: githubPullRequestUrl,
+        }),
+      },
+    );
+
+    assert.equal(githubUnverifiedResponse.status, 422);
+
+    const githubUnverifiedResult = await githubUnverifiedResponse.json();
+
+    assert.equal(
+      githubUnverifiedResult.error.code,
+      'PULL_REQUEST_AUTHOR_UNVERIFIED',
+    );
+
+    // Neither rejected request should create a PR or tracking activity.
+    assert.equal(
+      await prisma.pullRequest.count({
+        where: { repositoryId: githubRepositoryResult.repository.id },
+      }),
+      0,
+    );
+
+    assert.equal(
+      await prisma.activity.count({
+        where: {
+          repositoryId: githubRepositoryResult.repository.id,
+          type: 'PULL_REQUEST_TRACKED',
+        },
+      }),
+      0,
+    );
 
     // 3. Track GitHub PR.
     githubResponses.push(
@@ -506,6 +600,7 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
       updatedAt: string,
       state: 'opened' | 'closed' | 'merged' = 'opened',
       mergedAt: string | null = null,
+      authorId: number | null = 456789,
     ) {
       return {
         iid: 42,
@@ -518,7 +613,10 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
         updated_at: updatedAt,
         closed_at: state === 'opened' ? null : updatedAt,
         merged_at: mergedAt,
-        author: { username: 'gitlab-author' },
+        author: {
+          ...(authorId !== null ? { id: authorId } : {}),
+          username: 'gitlab-author',
+        },
         labels: ['documentation', 'maintenance'],
         reviewers: [{ username: 'gitlab-reviewer' }],
         source_project: {
@@ -553,6 +651,91 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
         [],
       ];
     }
+
+    // Reject GitLab MRs created by another account.
+    gitlabResponses.push(
+      gitlabMergeRequest(
+        'Improve documentation',
+        '2026-11-02T10:00:00.000Z',
+        'opened',
+        null,
+        999999,
+      ),
+      ...gitlabReviewResponses(false),
+    );
+
+    const gitlabNotOwnedResponse = await originalFetch(
+      `${baseUrl}/api/v1/pull-requests`,
+      {
+        method: 'POST',
+        headers: {
+          ...userHeaders,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          url: gitlabMergeRequestUrl,
+        }),
+      },
+    );
+
+    assert.equal(gitlabNotOwnedResponse.status, 403);
+
+    const gitlabNotOwnedResult = await gitlabNotOwnedResponse.json();
+
+    assert.equal(gitlabNotOwnedResult.error.code, 'PULL_REQUEST_NOT_OWNED');
+
+    // Reject GitLab MRs when the author ID cannot be verified.
+    gitlabResponses.push(
+      gitlabMergeRequest(
+        'Improve documentation',
+        '2026-11-02T10:00:00.000Z',
+        'opened',
+        null,
+        null,
+      ),
+      ...gitlabReviewResponses(false),
+    );
+
+    const gitlabUnverifiedResponse = await originalFetch(
+      `${baseUrl}/api/v1/pull-requests`,
+      {
+        method: 'POST',
+        headers: {
+          ...userHeaders,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          url: gitlabMergeRequestUrl,
+        }),
+      },
+    );
+
+    assert.equal(gitlabUnverifiedResponse.status, 422);
+
+    const gitlabUnverifiedResult = await gitlabUnverifiedResponse.json();
+
+    assert.equal(
+      gitlabUnverifiedResult.error.code,
+      'PULL_REQUEST_AUTHOR_UNVERIFIED',
+    );
+
+    // Neither rejected request should create a PR or tracking activity.
+    assert.equal(
+      await prisma.pullRequest.count({
+        where: { repositoryId: gitlabRepositoryResult.repository.id },
+      }),
+      0,
+    );
+
+    assert.equal(
+      await prisma.activity.count({
+        where: {
+          repositoryId: gitlabRepositoryResult.repository.id,
+          type: 'PULL_REQUEST_TRACKED',
+        },
+      }),
+      0,
+    );
 
     gitlabResponses.push(
       gitlabMergeRequest('Improve documentation', '2026-11-02T10:00:00.000Z'),

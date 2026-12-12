@@ -166,10 +166,11 @@ model PullRequest {
 
   // Contributor and branch information.
   authorLogin            String?
+  authorProviderId       String?
   headRepositoryFullName String?
   headBranch             String?
   baseBranch             String?
-  isDraft                Boolean @default(false)
+  isDraft                Boolean              @default(false)
 
   // Labels and requested reviewers retrieved from GitHub or GitLab.
   labels    String[] @default([])

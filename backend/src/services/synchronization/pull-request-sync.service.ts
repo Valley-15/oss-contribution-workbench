@@ -154,6 +154,9 @@ export async function synchronizePullRequest(
     reviewStatus: providerData.reviewStatus,
 
     authorLogin: providerData.authorLogin,
+    ...(providerData.authorProviderId
+      ? { authorProviderId: providerData.authorProviderId }
+      : {}),
     labels: providerData.labels,
     reviewers: providerData.reviewers,
     headRepositoryFullName: providerData.headRepositoryFullName,

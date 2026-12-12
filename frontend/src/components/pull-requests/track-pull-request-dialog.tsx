@@ -75,8 +75,9 @@ export default function TrackPullRequestDialog({
               Track a pull request
             </h2>
 
-            <p className="mt-1 font-serif text-sm italic text-muted">
-              Add a GitHub or GitLab pull request to your workspace.
+            <p className="mt-1 font-serif text-base italic text-muted">
+              Add a pull request created by your connected GitHub or GitLab
+              account.
             </p>
           </div>
 
@@ -112,15 +113,16 @@ export default function TrackPullRequestDialog({
               className="min-h-11 w-full rounded-lg border border-[#b99a68] bg-[#fffaf0]/85 px-3 font-sans text-sm text-[#493321] outline-none transition-shadow placeholder:text-[#9b8a70] focus:border-[#80602d] focus:ring-2 focus:ring-[#c49b5e]/35"
             />
 
-            <p className="mt-2 font-serif text-xs italic text-muted">
-              The target repository must already be tracked in your workspace.
+            <p className="mt-2 font-serif text-sm italic text-muted">
+              The target repository must already be tracked, and the pull
+              request must have been created by your connected account.
             </p>
           </div>
 
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-[#b66c52]/60 bg-[#f5ded2]/80 px-4 py-3 font-serif text-sm text-[#843f30]"
+              className="rounded-lg border border-[#b66c52]/60 bg-[#f5ded2]/80 px-4 py-3 font-serif text-base text-[#843f30]"
             >
               {error}
             </div>

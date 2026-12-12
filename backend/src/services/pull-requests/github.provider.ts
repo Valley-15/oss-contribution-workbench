@@ -26,6 +26,7 @@ type GitHubPullRequest = {
   merged_at: string | null;
   user: {
     login: string;
+    id?: number;
   } | null;
   labels: Array<{
     name: string;
@@ -179,7 +180,12 @@ function isGitHubPullRequest(value: unknown): value is GitHubPullRequest {
     (typeof value.closed_at === 'string' || value.closed_at === null) &&
     (typeof value.merged_at === 'string' || value.merged_at === null) &&
     (value.user === null ||
-      (isRecord(value.user) && typeof value.user.login === 'string')) &&
+      (isRecord(value.user) &&
+        typeof value.user.login === 'string' &&
+        (value.user.id === undefined ||
+          (typeof value.user.id === 'number' &&
+            Number.isSafeInteger(value.user.id) &&
+            value.user.id > 0)))) &&
     Array.isArray(value.labels) &&
     value.labels.every(
       (label) => isRecord(label) && typeof label.name === 'string',
@@ -327,6 +333,10 @@ export const githubProvider: PullRequestProviderAdapter = {
       reviewStatus: calculateReviewStatus(reviews),
 
       authorLogin: pullRequestData.user?.login ?? null,
+      authorProviderId:
+        pullRequestData.user?.id != null
+          ? String(pullRequestData.user.id)
+          : null,
 
       labels: pullRequestData.labels.map((label) => label.name),
       reviewers: [...reviewerLogins.values()],
