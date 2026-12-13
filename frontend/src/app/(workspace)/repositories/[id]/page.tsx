@@ -757,56 +757,58 @@ export default function RepositoryDetailsPage() {
           )}
         </section>
 
-        <section
-          className="overflow-hidden rounded-xl border border-[#c49b5e] shadow-[0_2px_5px_rgba(81,51,21,0.06)]"
-          style={{
-            backgroundImage: "url('/artwork/parchment-light.png')",
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-          }}
-        >
-          <SectionHeading
-            title="Contribution notes"
-            description="Your personal records and learning"
-            count={notes.length}
-          />
+        {false && (
+          <section
+            className="overflow-hidden rounded-xl border border-[#c49b5e] shadow-[0_2px_5px_rgba(81,51,21,0.06)]"
+            style={{
+              backgroundImage: "url('/artwork/parchment-light.png')",
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }}
+          >
+            <SectionHeading
+              title="Contribution notes"
+              description="Your personal records and learning"
+              count={notes.length}
+            />
 
-          {notes.length === 0 ? (
-            <EmptySection message="No contribution notes have been added for this repository yet." />
-          ) : (
-            <>
-              <ul className="divide-y divide-[#c9ad7d]/70">
-                {paginatedNotes.map((note) => (
-                  <li key={note.id} className="flex gap-2.5 px-4 py-2.5">
-                    <NotebookPen
-                      size={16}
-                      className="mt-0.5 shrink-0 text-muted"
-                    />
+            {notes.length === 0 ? (
+              <EmptySection message="No contribution notes have been added for this repository yet." />
+            ) : (
+              <>
+                <ul className="divide-y divide-[#c9ad7d]/70">
+                  {paginatedNotes.map((note) => (
+                    <li key={note.id} className="flex gap-2.5 px-4 py-2.5">
+                      <NotebookPen
+                        size={16}
+                        className="mt-0.5 shrink-0 text-muted"
+                      />
 
-                    <div className="min-w-0 flex-1">
-                      <p className="line-clamp-1 font-serif text-sm font-semibold leading-5 text-[#493321]">
-                        {note.title}
-                      </p>
+                      <div className="min-w-0 flex-1">
+                        <p className="line-clamp-1 font-serif text-sm font-semibold leading-5 text-[#493321]">
+                          {note.title}
+                        </p>
 
-                      <p className="mt-1 line-clamp-2 whitespace-pre-wrap font-serif text-sm leading-5 text-muted">
-                        {note.content}
-                      </p>
+                        <p className="mt-1 line-clamp-2 whitespace-pre-wrap font-serif text-sm leading-5 text-muted">
+                          {note.content}
+                        </p>
 
-                      <p className="mt-1.5 font-serif text-[10px] text-muted-soft">
-                        {formatDate(note.createdAt)}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <SectionPagination
-                page={notePage}
-                totalItems={notes.length}
-                onPageChange={setNotePage}
-              />
-            </>
-          )}
-        </section>
+                        <p className="mt-1.5 font-serif text-[10px] text-muted-soft">
+                          {formatDate(note.createdAt)}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <SectionPagination
+                  page={notePage}
+                  totalItems={notes.length}
+                  onPageChange={setNotePage}
+                />
+              </>
+            )}
+          </section>
+        )}
 
         <section
           className="overflow-hidden rounded-xl border border-[#c49b5e] shadow-[0_2px_5px_rgba(81,51,21,0.06)]"
