@@ -3,6 +3,7 @@ import { gitlabProvider } from './gitlab.provider.js';
 
 import type {
   ParsedPullRequestUrl,
+  PullRequestFetchOptions,
   PullRequestProviderAdapter,
   ProviderPullRequest,
 } from './types.js';
@@ -107,8 +108,9 @@ function getProviderAdapter(
 export async function fetchProviderPullRequest(
   parsedUrl: ParsedPullRequestUrl,
   userId: string,
+  options?: PullRequestFetchOptions,
 ): Promise<ProviderPullRequest> {
   const provider = getProviderAdapter(parsedUrl.platform);
 
-  return provider.fetchPullRequest(parsedUrl, userId);
+  return provider.fetchPullRequest(parsedUrl, userId, options);
 }

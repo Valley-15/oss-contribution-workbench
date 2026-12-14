@@ -114,9 +114,13 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
     refreshTokenExpiresAt: null,
   })) as unknown as typeof prisma.gitHubConnection.findUnique;
 
+  let gitlabTokenVersion = 0;
+
   prisma.gitLabConnection.findUnique = (async () => ({
     gitlabUserId: gitlabConnectedUserId,
-    accessTokenEncrypted: encryptOAuthToken('test-gitlab-access-token'),
+    accessTokenEncrypted: encryptOAuthToken(
+      `test-gitlab-access-token-${++gitlabTokenVersion}`,
+    ),
     tokenExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
   })) as unknown as typeof prisma.gitLabConnection.findUnique;
 
@@ -231,7 +235,11 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
     const gitlabRepositoryResult = await gitlabRepositoryResponse.json();
 
     // 2. Mock GitHub pull request and review history.
-    const githubPullRequestUrl = `https://github.com/test-user/${githubRepositoryName}/pull/101`;
+    const githubPullRequestUrl = `https://github.com/test-user/${githubRepositoryName}/pull/103`;
+
+    const githubNotOwnedPullRequestUrl = `https://github.com/test-user/${githubRepositoryName}/pull/101`;
+
+    const githubUnverifiedPullRequestUrl = `https://github.com/test-user/${githubRepositoryName}/pull/102`;
 
     function githubPullRequest(
       title: string,
@@ -239,12 +247,15 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
       state: 'open' | 'closed',
       mergedAt: string | null = null,
       authorId: number | null = 123456,
+      pullRequestNumber = 101,
     ) {
       return {
-        number: 101,
+        number: pullRequestNumber,
         title,
         body: 'Implement the requested feature.',
-        html_url: githubPullRequestUrl,
+        html_url:
+          `https://github.com/test-user/${githubRepositoryName}` +
+          `/pull/${pullRequestNumber}`,
         state,
         draft: false,
         created_at: '2026-11-01T10:00:00.000Z',
@@ -299,7 +310,7 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          url: githubPullRequestUrl,
+          url: githubNotOwnedPullRequestUrl,
         }),
       },
     );
@@ -318,6 +329,7 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
         'open',
         null,
         null,
+        102,
       ),
       [githubReview(1, 'APPROVED', 'reviewer-one')],
     );
@@ -331,7 +343,7 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          url: githubPullRequestUrl,
+          url: githubUnverifiedPullRequestUrl,
         }),
       },
     );
@@ -369,6 +381,9 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
         'Add authentication',
         '2026-11-02T10:00:00.000Z',
         'open',
+        null,
+        123456,
+        103,
       ),
       [githubReview(1, 'APPROVED', 'reviewer-one')],
     );
@@ -426,14 +441,6 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
     );
 
     // 4. Duplicate GitHub tracking must be rejected.
-    githubResponses.push(
-      githubPullRequest(
-        'Add authentication',
-        '2026-11-02T10:00:00.000Z',
-        'open',
-      ),
-      [githubReview(1, 'APPROVED', 'reviewer-one')],
-    );
 
     const duplicateGitHubResponse = await originalFetch(
       `${baseUrl}/api/v1/pull-requests`,
@@ -481,6 +488,9 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
         'Add authentication and authorization',
         '2026-11-03T10:00:00.000Z',
         'open',
+        null,
+        123456,
+        103,
       ),
       [githubReview(2, 'CHANGES_REQUESTED', 'reviewer-one')],
     );
@@ -533,8 +543,11 @@ test('GitHub and GitLab pull request tracking, synchronization and workflow pres
     githubResponses.push(
       githubPullRequest(
         'Add authentication and authorization',
-        '2026-11-04T10:00:00.000Z',
+        '2026-11-05T10:00:00.000Z',
         'closed',
+        null,
+        123456,
+        103,
       ),
       [githubReview(3, 'CHANGES_REQUESTED', 'reviewer-one')],
     );

@@ -1,17 +1,12 @@
 import type {
+  IssueFetchOptions,
   IssueProviderAdapter,
   ParsedIssueUrl,
   ProviderIssue,
 } from './types.js';
 
 import { getValidGitHubAccessToken } from '../github-token.service.js';
-
-const GITHUB_API_BASE = 'https://api.github.com';
-
-const GITHUB_HEADERS = {
-  Accept: 'application/vnd.github+json',
-  'X-GitHub-Api-Version': '2022-11-28',
-};
+import { GitHubApiError, requestGitHub } from '../github-api.service.js';
 
 type GitHubIssue = {
   number: number;
@@ -77,48 +72,29 @@ function isGitHubIssue(value: unknown): value is GitHubIssue {
   );
 }
 
-async function fetchGitHubJson(
-  url: string,
-  accessToken: string,
-): Promise<unknown> {
-  let response: Response;
-
-  try {
-    response = await fetch(url, {
-      headers: {
-        ...GITHUB_HEADERS,
-        Authorization: `Bearer ${accessToken}`,
-      },
-      signal: AbortSignal.timeout(15000),
-    });
-  } catch {
-    throw new Error('PROVIDER_API_ERROR');
+function mapGitHubApiError(error: unknown): never {
+  if (!(error instanceof GitHubApiError)) {
+    throw error;
   }
 
-  if (response.status === 404) {
-    throw new Error('PROVIDER_ISSUE_NOT_FOUND');
-  }
+  switch (error.code) {
+    case 'NOT_FOUND':
+      throw new Error('PROVIDER_ISSUE_NOT_FOUND');
 
-  if (response.status === 401) {
-    throw new Error('GITHUB_AUTHENTICATION_FAILED');
-  }
+    case 'UNAUTHORIZED':
+      throw new Error('GITHUB_AUTHENTICATION_FAILED');
 
-  if (response.status === 403) {
-    throw new Error('GITHUB_ACCESS_DENIED');
-  }
+    case 'FORBIDDEN':
+      throw new Error('GITHUB_ACCESS_DENIED');
 
-  if (response.status === 429) {
-    throw new Error('PROVIDER_RATE_LIMITED');
-  }
+    case 'RATE_LIMITED':
+      throw new Error('PROVIDER_RATE_LIMITED');
 
-  if (!response.ok) {
-    throw new Error('PROVIDER_API_ERROR');
-  }
+    case 'INVALID_RESPONSE':
+      throw new Error('INVALID_PROVIDER_RESPONSE');
 
-  try {
-    return await response.json();
-  } catch {
-    throw new Error('INVALID_PROVIDER_RESPONSE');
+    default:
+      throw new Error('PROVIDER_API_ERROR');
   }
 }
 
@@ -126,6 +102,7 @@ export const githubIssueProvider: IssueProviderAdapter = {
   async fetchIssue(
     parsedUrl: ParsedIssueUrl,
     userId: string,
+    options?: IssueFetchOptions,
   ): Promise<ProviderIssue> {
     const [owner, repository] = parsedUrl.repositoryFullName.split('/');
 
@@ -140,11 +117,27 @@ export const githubIssueProvider: IssueProviderAdapter = {
 
     const accessToken = await getValidGitHubAccessToken(userId);
 
-    const issueUrl =
-      `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}` +
+    const issuePath =
+      `/repos/${encodeURIComponent(owner)}` +
       `/${encodeURIComponent(repository)}/issues/${parsedUrl.externalId}`;
 
-    const issueData = await fetchGitHubJson(issueUrl, accessToken);
+    let issueData: unknown;
+
+    try {
+      const response = await requestGitHub<unknown>(issuePath, {
+        accessToken,
+        userId,
+        forceRefresh: options?.forceRefresh,
+      });
+
+      if (response.data === null) {
+        throw new Error('INVALID_PROVIDER_RESPONSE');
+      }
+
+      issueData = response.data;
+    } catch (error) {
+      mapGitHubApiError(error);
+    }
 
     if (!isGitHubIssue(issueData)) {
       throw new Error('INVALID_PROVIDER_RESPONSE');

@@ -45,6 +45,7 @@ export type GitHubApiRequestOptions = {
   etag?: string;
   headers?: Record<string, string>;
   timeoutMs?: number;
+  forceRefresh?: boolean;
 };
 
 export type GitHubApiErrorCode =
@@ -449,7 +450,7 @@ export async function requestGitHub<T>(
   const now = Date.now();
   const isFreshCache = cachedEntry !== null && now < cachedEntry.expiresAt;
 
-  if (isFreshCache && cachedEntry) {
+  if (isFreshCache && cachedEntry && !options.forceRefresh) {
     return {
       data: structuredClone(cachedEntry.data) as T,
       status: 200,

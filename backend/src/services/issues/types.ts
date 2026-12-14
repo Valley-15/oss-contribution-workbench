@@ -22,6 +22,14 @@ export type ProviderIssue = {
   providerUpdatedAt: Date | null;
 };
 
+export type IssueFetchOptions = {
+  forceRefresh?: boolean;
+};
+
 export type IssueProviderAdapter = {
-  fetchIssue(parsedUrl: ParsedIssueUrl, userId: string): Promise<ProviderIssue>;
+  fetchIssue(
+    parsedUrl: ParsedIssueUrl,
+    userId: string,
+    options?: IssueFetchOptions,
+  ): Promise<ProviderIssue>;
 };

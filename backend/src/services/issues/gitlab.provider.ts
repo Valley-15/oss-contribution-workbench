@@ -5,8 +5,7 @@ import type {
 } from './types.js';
 
 import { getValidGitLabAccessToken } from '../gitlab-token.service.js';
-
-const GITLAB_API_BASE = 'https://gitlab.com/api/v4';
+import { GitLabApiError, requestGitLab } from '../gitlab-api.service.js';
 
 type GitLabIssue = {
   iid: number;
@@ -63,48 +62,22 @@ function isGitLabIssue(value: unknown): value is GitLabIssue {
   );
 }
 
-async function fetchGitLabJson(
-  url: string,
-  accessToken: string,
-): Promise<unknown> {
-  let response: Response;
+function mapGitLabApiError(error: GitLabApiError): Error {
+  switch (error.code) {
+    case 'NOT_FOUND':
+      return new Error('PROVIDER_ISSUE_NOT_FOUND');
 
-  try {
-    response = await fetch(url, {
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
-      signal: AbortSignal.timeout(15000),
-    });
-  } catch {
-    throw new Error('PROVIDER_API_ERROR');
-  }
+    case 'UNAUTHORIZED':
+      return new Error('GITLAB_AUTHENTICATION_FAILED');
 
-  if (response.status === 404) {
-    throw new Error('PROVIDER_ISSUE_NOT_FOUND');
-  }
+    case 'FORBIDDEN':
+      return new Error('GITLAB_ACCESS_DENIED');
 
-  if (response.status === 401) {
-    throw new Error('GITLAB_AUTHENTICATION_FAILED');
-  }
+    case 'RATE_LIMITED':
+      return new Error('PROVIDER_RATE_LIMITED');
 
-  if (response.status === 403) {
-    throw new Error('GITLAB_ACCESS_DENIED');
-  }
-
-  if (response.status === 429) {
-    throw new Error('PROVIDER_RATE_LIMITED');
-  }
-
-  if (!response.ok) {
-    throw new Error('PROVIDER_API_ERROR');
-  }
-
-  try {
-    return await response.json();
-  } catch {
-    throw new Error('INVALID_PROVIDER_RESPONSE');
+    default:
+      return new Error('PROVIDER_API_ERROR');
   }
 }
 
@@ -112,6 +85,7 @@ export const gitlabIssueProvider: IssueProviderAdapter = {
   async fetchIssue(
     parsedUrl: ParsedIssueUrl,
     userId: string,
+    options,
   ): Promise<ProviderIssue> {
     if (
       parsedUrl.platform !== 'GITLAB' ||
@@ -125,11 +99,20 @@ export const gitlabIssueProvider: IssueProviderAdapter = {
 
     const encodedProjectPath = encodeURIComponent(parsedUrl.repositoryFullName);
 
-    const issueUrl =
-      `${GITLAB_API_BASE}/projects/${encodedProjectPath}` +
-      `/issues/${parsedUrl.externalId}`;
+    const issueData: unknown = await requestGitLab(
+      `/projects/${encodedProjectPath}/issues/${parsedUrl.externalId}`,
+      {
+        accessToken,
+        userId,
+        forceRefresh: options?.forceRefresh,
+      },
+    ).catch((error: unknown) => {
+      if (error instanceof GitLabApiError) {
+        throw mapGitLabApiError(error);
+      }
 
-    const issueData = await fetchGitLabJson(issueUrl, accessToken);
+      throw error;
+    });
 
     if (!isGitLabIssue(issueData)) {
       throw new Error('INVALID_PROVIDER_RESPONSE');

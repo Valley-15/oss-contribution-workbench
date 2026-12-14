@@ -39,9 +39,14 @@ export type ProviderPullRequest = {
   closedAt: Date | null;
 };
 
+export type PullRequestFetchOptions = {
+  forceRefresh?: boolean;
+};
+
 export type PullRequestProviderAdapter = {
   fetchPullRequest(
     parsedUrl: ParsedPullRequestUrl,
     userId: string,
+    options?: PullRequestFetchOptions,
   ): Promise<ProviderPullRequest>;
 };

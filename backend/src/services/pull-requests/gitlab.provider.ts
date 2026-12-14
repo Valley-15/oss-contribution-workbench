@@ -6,8 +6,7 @@ import type {
 } from './types.js';
 
 import { getValidGitLabAccessToken } from '../gitlab-token.service.js';
-
-const GITLAB_API_BASE = 'https://gitlab.com/api/v4';
+import { GitLabApiError, requestGitLab } from '../gitlab-api.service.js';
 
 type GitLabMergeRequest = {
   iid: number;
@@ -67,47 +66,54 @@ function parseDate(value: string | null | undefined): Date | null {
 }
 
 async function fetchGitLabJson(
-  url: string,
+  path: string,
   accessToken: string,
+  userId: string,
+  options: {
+    forceRefresh?: boolean;
+    cacheTtlMs?: number;
+  } = {},
 ): Promise<unknown> {
-  let response: Response;
-
   try {
-    response = await fetch(url, {
-      headers: {
-        Accept: 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
-      signal: AbortSignal.timeout(15000),
+    return await requestGitLab<unknown>(path, {
+      accessToken,
+      userId,
+      forceRefresh: options.forceRefresh,
+      cacheTtlMs: options.cacheTtlMs,
     });
-  } catch {
-    throw new Error('PROVIDER_API_ERROR');
-  }
+  } catch (error) {
+    if (!(error instanceof GitLabApiError)) {
+      throw new Error('PROVIDER_API_ERROR', { cause: error });
+    }
 
-  if (response.status === 404) {
-    throw new Error('PROVIDER_PR_NOT_FOUND');
-  }
+    let message: string;
 
-  if (response.status === 401) {
-    throw new Error('GITLAB_AUTHENTICATION_FAILED');
-  }
+    switch (error.code) {
+      case 'NOT_FOUND':
+        message = 'PROVIDER_PR_NOT_FOUND';
+        break;
 
-  if (response.status === 403) {
-    throw new Error('GITLAB_ACCESS_DENIED');
-  }
+      case 'UNAUTHORIZED':
+        message = 'GITLAB_AUTHENTICATION_FAILED';
+        break;
 
-  if (response.status === 429) {
-    throw new Error('PROVIDER_RATE_LIMITED');
-  }
+      case 'FORBIDDEN':
+        message = 'GITLAB_ACCESS_DENIED';
+        break;
 
-  if (!response.ok) {
-    throw new Error('PROVIDER_API_ERROR');
-  }
+      case 'RATE_LIMITED':
+        message = 'PROVIDER_RATE_LIMITED';
+        break;
 
-  try {
-    return await response.json();
-  } catch {
-    throw new Error('INVALID_PROVIDER_RESPONSE');
+      case 'INVALID_RESPONSE':
+        message = 'INVALID_PROVIDER_RESPONSE';
+        break;
+
+      default:
+        message = 'PROVIDER_API_ERROR';
+    }
+
+    throw new Error(message, { cause: error });
   }
 }
 
@@ -182,16 +188,21 @@ async function hasGitLabDiscussions(
   projectPath: string,
   mergeRequestIid: string,
   accessToken: string,
+  userId: string,
+  forceRefresh = false,
 ): Promise<boolean> {
   const discussions: GitLabDiscussion[] = [];
 
   for (let page = 1; page <= 20; page += 1) {
-    const url =
-      `${GITLAB_API_BASE}/projects/${encodeURIComponent(projectPath)}` +
+    const path =
+      `/projects/${encodeURIComponent(projectPath)}` +
       `/merge_requests/${mergeRequestIid}/discussions` +
       `?per_page=100&page=${page}`;
 
-    const response = await fetchGitLabJson(url, accessToken);
+    const response = await fetchGitLabJson(path, accessToken, userId, {
+      forceRefresh,
+      cacheTtlMs: 30_000,
+    });
 
     if (!Array.isArray(response)) {
       throw new Error('INVALID_PROVIDER_RESPONSE');
@@ -229,12 +240,22 @@ async function calculateGitLabReviewStatus(
   projectPath: string,
   mergeRequestIid: string,
   accessToken: string,
+  userId: string,
+  forceRefresh = false,
 ): Promise<PullRequestReviewStatus> {
-  const approvalsUrl =
-    `${GITLAB_API_BASE}/projects/${encodeURIComponent(projectPath)}` +
+  const approvalsPath =
+    `/projects/${encodeURIComponent(projectPath)}` +
     `/merge_requests/${mergeRequestIid}/approvals`;
 
-  const approvalData = await fetchGitLabJson(approvalsUrl, accessToken);
+  const approvalData = await fetchGitLabJson(
+    approvalsPath,
+    accessToken,
+    userId,
+    {
+      forceRefresh,
+      cacheTtlMs: 30_000,
+    },
+  );
 
   const approvals = parseApprovalResponse(approvalData);
 
@@ -244,7 +265,15 @@ async function calculateGitLabReviewStatus(
   }
 
   // Ordinary discussion comments are not formal approvals.
-  if (await hasGitLabDiscussions(projectPath, mergeRequestIid, accessToken)) {
+  if (
+    await hasGitLabDiscussions(
+      projectPath,
+      mergeRequestIid,
+      accessToken,
+      userId,
+      forceRefresh,
+    )
+  ) {
     return 'COMMENTED';
   }
 
@@ -255,6 +284,7 @@ export const gitlabProvider: PullRequestProviderAdapter = {
   async fetchPullRequest(
     parsedUrl: ParsedPullRequestUrl,
     userId: string,
+    options?: { forceRefresh?: boolean },
   ): Promise<ProviderPullRequest> {
     if (
       parsedUrl.platform !== 'GITLAB' ||
@@ -268,13 +298,18 @@ export const gitlabProvider: PullRequestProviderAdapter = {
 
     const encodedProjectPath = encodeURIComponent(parsedUrl.repositoryFullName);
 
-    const mergeRequestUrl =
-      `${GITLAB_API_BASE}/projects/${encodedProjectPath}` +
+    const mergeRequestPath =
+      `/projects/${encodedProjectPath}` +
       `/merge_requests/${parsedUrl.externalId}`;
 
     const mergeRequestData = await fetchGitLabJson(
-      mergeRequestUrl,
+      mergeRequestPath,
       accessToken,
+      userId,
+      {
+        forceRefresh: options?.forceRefresh,
+        cacheTtlMs: 60_000,
+      },
     );
 
     if (!isGitLabMergeRequest(mergeRequestData)) {
@@ -285,8 +320,9 @@ export const gitlabProvider: PullRequestProviderAdapter = {
       parsedUrl.repositoryFullName,
       parsedUrl.externalId,
       accessToken,
+      userId,
+      options?.forceRefresh,
     );
-
     const platformStatus =
       mergeRequestData.merged_at !== null || mergeRequestData.state === 'merged'
         ? 'MERGED'

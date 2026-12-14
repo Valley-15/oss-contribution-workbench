@@ -1,17 +1,18 @@
 import type {
   ParsedPullRequestUrl,
   ProviderPullRequest,
+  PullRequestFetchOptions,
   PullRequestProviderAdapter,
   PullRequestReviewStatus,
 } from './types.js';
+
 import { getValidGitHubAccessToken } from '../github-token.service.js';
 
-const GITHUB_API_BASE = 'https://api.github.com';
-
-const GITHUB_HEADERS = {
-  Accept: 'application/vnd.github+json',
-  'X-GitHub-Api-Version': '2022-11-28',
-};
+import {
+  GitHubApiError,
+  requestGitHub,
+  paginateGitHub,
+} from '../github-api.service.js';
 
 type GitHubPullRequest = {
   number: number;
@@ -68,6 +69,32 @@ function parseDate(value: string | null | undefined): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function mapGitHubApiError(error: unknown): never {
+  if (!(error instanceof GitHubApiError)) {
+    throw error;
+  }
+
+  switch (error.code) {
+    case 'NOT_FOUND':
+      throw new Error('PROVIDER_PR_NOT_FOUND');
+
+    case 'UNAUTHORIZED':
+      throw new Error('GITHUB_AUTHENTICATION_FAILED');
+
+    case 'FORBIDDEN':
+      throw new Error('GITHUB_ACCESS_DENIED');
+
+    case 'RATE_LIMITED':
+      throw new Error('PROVIDER_RATE_LIMITED');
+
+    case 'INVALID_RESPONSE':
+      throw new Error('INVALID_PROVIDER_RESPONSE');
+
+    default:
+      throw new Error('PROVIDER_API_ERROR');
+  }
+}
+
 function calculateReviewStatus(
   reviews: GitHubReview[],
 ): PullRequestReviewStatus {
@@ -116,51 +143,6 @@ function calculateReviewStatus(
   }
 
   return 'PENDING';
-}
-
-async function fetchGitHubJson(
-  url: string,
-  accessToken: string,
-): Promise<unknown> {
-  let response: Response;
-
-  try {
-    response = await fetch(url, {
-      headers: {
-        ...GITHUB_HEADERS,
-        Authorization: `Bearer ${accessToken}`,
-      },
-      signal: AbortSignal.timeout(15000),
-    });
-  } catch {
-    throw new Error('PROVIDER_API_ERROR');
-  }
-
-  if (response.status === 404) {
-    throw new Error('PROVIDER_PR_NOT_FOUND');
-  }
-
-  if (response.status === 401) {
-    throw new Error('GITHUB_AUTHENTICATION_FAILED');
-  }
-
-  if (response.status === 403) {
-    throw new Error('GITHUB_ACCESS_DENIED');
-  }
-
-  if (response.status === 429) {
-    throw new Error('PROVIDER_RATE_LIMITED');
-  }
-
-  if (!response.ok) {
-    throw new Error('PROVIDER_API_ERROR');
-  }
-
-  try {
-    return await response.json();
-  } catch {
-    throw new Error('INVALID_PROVIDER_RESPONSE');
-  }
 }
 
 function isGitHubPullRequest(value: unknown): value is GitHubPullRequest {
@@ -238,33 +220,36 @@ async function fetchAllGitHubReviews(
   repository: string,
   pullRequestNumber: string,
   accessToken: string,
+  userId: string,
+  options?: PullRequestFetchOptions,
 ): Promise<GitHubReview[]> {
-  const reviews: GitHubReview[] = [];
+  const reviewPath =
+    `/repos/${encodeURIComponent(owner)}` +
+    `/${encodeURIComponent(repository)}` +
+    `/pulls/${pullRequestNumber}/reviews?per_page=100`;
 
-  // Fetch reviews in pages of 100 to avoid missing older review outcomes.
-  for (let page = 1; page <= 20; page += 1) {
-    const url =
-      `${GITHUB_API_BASE}/repos/${encodeURIComponent(owner)}` +
-      `/${encodeURIComponent(repository)}/pulls/${pullRequestNumber}/reviews` +
-      `?per_page=100&page=${page}`;
+  try {
+    const reviews = await paginateGitHub<unknown>(
+      reviewPath,
+      {
+        accessToken,
+        userId,
+        forceRefresh: options?.forceRefresh,
+      },
+      20,
+    );
 
-    const response = await fetchGitHubJson(url, accessToken);
-    const pageReviews = parseGitHubReviews(response);
-
-    reviews.push(...pageReviews);
-
-    if (pageReviews.length < 100) {
-      return reviews;
-    }
+    return parseGitHubReviews(reviews);
+  } catch (error) {
+    mapGitHubApiError(error);
   }
-
-  throw new Error('PROVIDER_REVIEW_LIMIT_EXCEEDED');
 }
 
 export const githubProvider: PullRequestProviderAdapter = {
   async fetchPullRequest(
     parsedUrl: ParsedPullRequestUrl,
     userId: string,
+    options?: PullRequestFetchOptions,
   ): Promise<ProviderPullRequest> {
     const [owner, repository] = parsedUrl.repositoryFullName.split('/');
 
@@ -282,11 +267,27 @@ export const githubProvider: PullRequestProviderAdapter = {
     const encodedOwner = encodeURIComponent(owner);
     const encodedRepository = encodeURIComponent(repository);
 
-    const pullRequestUrl =
-      `${GITHUB_API_BASE}/repos/${encodedOwner}/${encodedRepository}` +
+    const pullRequestPath =
+      `/repos/${encodedOwner}/${encodedRepository}` +
       `/pulls/${parsedUrl.externalId}`;
 
-    const pullRequestData = await fetchGitHubJson(pullRequestUrl, accessToken);
+    let pullRequestData: unknown;
+
+    try {
+      const response = await requestGitHub<unknown>(pullRequestPath, {
+        accessToken,
+        userId,
+        forceRefresh: options?.forceRefresh,
+      });
+
+      if (response.data === null) {
+        throw new Error('INVALID_PROVIDER_RESPONSE');
+      }
+
+      pullRequestData = response.data;
+    } catch (error) {
+      mapGitHubApiError(error);
+    }
 
     if (!isGitHubPullRequest(pullRequestData)) {
       throw new Error('INVALID_PROVIDER_RESPONSE');
@@ -298,6 +299,8 @@ export const githubProvider: PullRequestProviderAdapter = {
       repository,
       parsedUrl.externalId,
       accessToken,
+      userId,
+      options,
     );
 
     const platformStatus =

@@ -1,4 +1,5 @@
 import { getValidGitLabAccessToken } from '../gitlab-token.service.js';
+import { GitLabApiError, requestGitLab } from '../gitlab-api.service.js';
 import { AppError } from '../../lib/app-error.js';
 import type { RepositoryMetadata } from './types.js';
 
@@ -25,77 +26,73 @@ export async function getGitLabRepository(
   const projectPath = `${namespace}/${repository}`;
   const encodedProjectPath = encodeURIComponent(projectPath);
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
-
-  let response: Response;
+  let data: GitLabRepositoryResponse;
 
   try {
-    response = await fetch(
-      `https://gitlab.com/api/v4/projects/${encodedProjectPath}`,
+    data = await requestGitLab<GitLabRepositoryResponse>(
+      `/projects/${encodedProjectPath}`,
       {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          Authorization: `Bearer ${accessToken}`,
-        },
-        signal: controller.signal,
+        accessToken,
+        userId,
+        cacheTtlMs: 5 * 60_000,
       },
     );
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      throw new AppError(
-        504,
-        'GITLAB_API_TIMEOUT',
-        'GitLab took too long to respond. Please try again.',
-      );
+    if (error instanceof GitLabApiError) {
+      switch (error.code) {
+        case 'TIMEOUT':
+          throw new AppError(
+            504,
+            'GITLAB_API_TIMEOUT',
+            'GitLab took too long to respond. Please try again.',
+          );
+
+        case 'NETWORK_ERROR':
+          throw new AppError(
+            502,
+            'GITLAB_API_NETWORK_ERROR',
+            'Could not communicate with GitLab. Please try again.',
+          );
+
+        case 'UNAUTHORIZED':
+          throw new AppError(
+            401,
+            'GITLAB_UNAUTHORIZED',
+            'Your GitLab authorization has expired. Reconnect GitLab in Settings.',
+          );
+
+        case 'FORBIDDEN':
+          throw new AppError(
+            403,
+            'GITLAB_FORBIDDEN',
+            'GitLab denied access to this repository.',
+          );
+
+        case 'NOT_FOUND':
+          throw new AppError(
+            404,
+            'GITLAB_REPOSITORY_NOT_FOUND',
+            'The repository could not be found on GitLab.',
+          );
+
+        case 'RATE_LIMITED':
+          throw new AppError(
+            429,
+            'GITLAB_RATE_LIMITED',
+            'GitLab rate limit reached. Please try again later.',
+          );
+
+        default:
+          throw new AppError(
+            502,
+            'GITLAB_API_ERROR',
+            'GitLab could not complete the synchronization request.',
+          );
+      }
     }
 
-    throw new AppError(
-      502,
-      'GITLAB_API_NETWORK_ERROR',
-      'Could not communicate with GitLab. Please try again.',
-    );
-  } finally {
-    clearTimeout(timeout);
+    throw error;
   }
-
-  if (!response.ok) {
-    switch (response.status) {
-      case 401:
-        throw new AppError(
-          401,
-          'GITLAB_UNAUTHORIZED',
-          'Your GitLab authorization has expired. Reconnect GitLab in Settings.',
-        );
-      case 403:
-        throw new AppError(
-          403,
-          'GITLAB_FORBIDDEN',
-          'GitLab denied access to this repository.',
-        );
-      case 404:
-        throw new AppError(
-          404,
-          'GITLAB_REPOSITORY_NOT_FOUND',
-          'The repository could not be found on GitLab.',
-        );
-      case 429:
-        throw new AppError(
-          429,
-          'GITLAB_RATE_LIMITED',
-          'GitLab rate limit reached. Please try again later.',
-        );
-      default:
-        throw new AppError(
-          502,
-          'GITLAB_API_ERROR',
-          'GitLab could not complete the synchronization request.',
-        );
-    }
-  }
-
-  const data = (await response.json()) as GitLabRepositoryResponse;
 
   if (
     !data ||

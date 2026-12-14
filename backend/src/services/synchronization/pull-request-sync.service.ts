@@ -64,7 +64,9 @@ export async function synchronizePullRequest(
   let providerData;
 
   try {
-    providerData = await fetchProviderPullRequest(parsedUrl, userId);
+    providerData = await fetchProviderPullRequest(parsedUrl, userId, {
+      forceRefresh: true,
+    });
   } catch (error) {
     const code = error instanceof Error ? error.message : '';
 

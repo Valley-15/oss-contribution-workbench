@@ -2,6 +2,7 @@ import { githubIssueProvider } from './github.provider.js';
 import { gitlabIssueProvider } from './gitlab.provider.js';
 
 import type {
+  IssueFetchOptions,
   IssueProviderAdapter,
   ParsedIssueUrl,
   ProviderIssue,
@@ -109,8 +110,9 @@ function getProviderAdapter(
 export async function fetchProviderIssue(
   parsedUrl: ParsedIssueUrl,
   userId: string,
+  options?: IssueFetchOptions,
 ): Promise<ProviderIssue> {
   const provider = getProviderAdapter(parsedUrl.platform);
 
-  return provider.fetchIssue(parsedUrl, userId);
+  return provider.fetchIssue(parsedUrl, userId, options);
 }

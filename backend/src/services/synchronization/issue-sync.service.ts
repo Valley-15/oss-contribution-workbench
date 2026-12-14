@@ -51,7 +51,9 @@ export async function synchronizeIssue(issueId: string, userId: string) {
   let providerIssue;
 
   try {
-    providerIssue = await fetchProviderIssue(parsedIssue, userId);
+    providerIssue = await fetchProviderIssue(parsedIssue, userId, {
+      forceRefresh: true,
+    });
   } catch (error) {
     const code = error instanceof Error ? error.message : '';
 
