@@ -1,6 +1,7 @@
 import { ZodError } from 'zod';
 import type { ErrorRequestHandler } from 'express';
 import { AppError } from '../lib/app-error.js';
+import { logSanitizedError } from '../lib/safe-error-logger.js';
 
 function isMalformedJsonError(err: unknown): boolean {
   return (
@@ -46,7 +47,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     return;
   }
 
-  console.error(err);
+  logSanitizedError('Unhandled API error:', err);
 
   res.status(500).json({
     error: {

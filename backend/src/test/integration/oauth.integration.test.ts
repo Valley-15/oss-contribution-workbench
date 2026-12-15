@@ -39,6 +39,7 @@ process.env.GITLAB_CLIENT_ID = 'test-gitlab-client';
 process.env.GITLAB_CLIENT_SECRET = 'test-gitlab-secret';
 process.env.GITLAB_REDIRECT_URI =
   'http://localhost:4000/api/v1/auth/gitlab/callback';
+process.env.GOOGLE_CLIENT_ID = 'test-google-client';
 
 const [{ default: app }, { prisma }] = await Promise.all([
   import('../../app.js'),
@@ -203,6 +204,47 @@ test('GitHub and GitLab OAuth connection, state validation and disconnection', a
 
       throw new Error(`Unexpected external request: ${url}`);
     },
+  );
+
+  // Verify that CORS allows the configured frontend origin.
+  const allowedCorsResponse = await originalFetch(
+    `${baseUrl}/api/v1/auth/github`,
+    {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'http://localhost:3000',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type',
+      },
+    },
+  );
+
+  assert.equal(allowedCorsResponse.status, 204);
+  assert.equal(
+    allowedCorsResponse.headers.get('access-control-allow-origin'),
+    'http://localhost:3000',
+  );
+  assert.equal(
+    allowedCorsResponse.headers.get('access-control-allow-credentials'),
+    'true',
+  );
+
+  // An untrusted origin must not receive permission to access the API.
+  const rejectedCorsResponse = await originalFetch(
+    `${baseUrl}/api/v1/auth/github`,
+    {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://untrusted.example.com',
+        'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type',
+      },
+    },
+  );
+
+  assert.notEqual(
+    rejectedCorsResponse.headers.get('access-control-allow-origin'),
+    'https://untrusted.example.com',
   );
 
   // Helper: start OAuth and inspect the provider redirect.
@@ -496,4 +538,112 @@ test('GitHub and GitLab OAuth connection, state validation and disconnection', a
   } finally {
     // The test runner restores the mocked fetch after the test.
   }
+});
+
+test('Google OAuth nonce expiry and single-use protection', async (t) => {
+  const headers = {
+    Origin: 'http://localhost:3000',
+    Cookie: user.cookie,
+    'Content-Type': 'application/json',
+  };
+
+  const signInUrl = `${baseUrl}/api/v1/auth/google`;
+  const signInNonceUrl = `${baseUrl}/api/v1/auth/google/nonce`;
+  const linkUrl = `${baseUrl}/api/v1/auth/google/link`;
+  const linkNonceUrl = `${baseUrl}/api/v1/auth/google/link/nonce`;
+
+  // 1. Google sign-in must reject a missing nonce.
+  const missingSignInNonce = await fetch(signInUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ idToken: 'invalid-test-token' }),
+  });
+
+  assert.equal(missingSignInNonce.status, 400);
+
+  // Mock time so expiry can be tested without waiting five minutes.
+  let mockedNow = Date.now();
+
+  t.mock.method(Date, 'now', () => mockedNow);
+
+  // 2. Google sign-in must reject an expired nonce.
+  const signInNonceResponse = await fetch(signInNonceUrl, { headers });
+
+  assert.equal(signInNonceResponse.status, 200);
+
+  mockedNow += 6 * 60 * 1000;
+
+  const expiredSignInNonce = await fetch(signInUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ idToken: 'invalid-test-token' }),
+  });
+
+  assert.equal(expiredSignInNonce.status, 400);
+
+  // 3. A valid sign-in nonce must be consumed after token verification fails.
+  const freshSignInNonce = await fetch(signInNonceUrl, { headers });
+
+  assert.equal(freshSignInNonce.status, 200);
+
+  const invalidSignInToken = await fetch(signInUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ idToken: 'invalid-test-token' }),
+  });
+
+  assert.equal(invalidSignInToken.status, 401);
+
+  const reusedSignInNonce = await fetch(signInUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ idToken: 'invalid-test-token' }),
+  });
+
+  assert.equal(reusedSignInNonce.status, 400);
+
+  // 4. Google account linking must reject a missing nonce.
+  const missingLinkNonce = await fetch(linkUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ idToken: 'invalid-test-token' }),
+  });
+
+  assert.equal(missingLinkNonce.status, 400);
+
+  // 5. Google account linking must reject an expired nonce.
+  const linkNonceResponse = await fetch(linkNonceUrl, { headers });
+
+  assert.equal(linkNonceResponse.status, 200);
+
+  mockedNow += 6 * 60 * 1000;
+
+  const expiredLinkNonce = await fetch(linkUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ idToken: 'invalid-test-token' }),
+  });
+
+  assert.equal(expiredLinkNonce.status, 400);
+
+  // 6. A valid linking nonce must also be single-use.
+  const freshLinkNonce = await fetch(linkNonceUrl, { headers });
+
+  assert.equal(freshLinkNonce.status, 200);
+
+  const invalidLinkToken = await fetch(linkUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ idToken: 'invalid-test-token' }),
+  });
+
+  assert.equal(invalidLinkToken.status, 401);
+
+  const reusedLinkNonce = await fetch(linkUrl, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ idToken: 'invalid-test-token' }),
+  });
+
+  assert.equal(reusedLinkNonce.status, 400);
 });

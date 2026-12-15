@@ -173,6 +173,7 @@ export async function createGoogleNonce(
     const nonce = randomBytes(32).toString('base64url');
 
     req.session.googleAuthNonce = nonce;
+    req.session.googleAuthNonceExpiresAt = Date.now() + 5 * 60 * 1000;
 
     await new Promise<void>((resolve, reject) => {
       req.session.save((error) => {
@@ -205,8 +206,23 @@ export async function googleLogin(
     }
 
     const expectedNonce = req.session.googleAuthNonce;
+    const nonceExpiresAt = req.session.googleAuthNonceExpiresAt;
 
-    if (!expectedNonce) {
+    if (!expectedNonce || !nonceExpiresAt || Date.now() >= nonceExpiresAt) {
+      delete req.session.googleAuthNonce;
+      delete req.session.googleAuthNonceExpiresAt;
+
+      await new Promise<void>((resolve, reject) => {
+        req.session.save((error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+
+          resolve();
+        });
+      });
+
       res.status(400).json({
         error: {
           code: 'GOOGLE_NONCE_MISSING',
@@ -219,6 +235,8 @@ export async function googleLogin(
     // Consume the nonce before validating the token.
     // It cannot be reused, even if token verification fails.
     delete req.session.googleAuthNonce;
+
+    delete req.session.googleAuthNonceExpiresAt;
 
     await new Promise<void>((resolve, reject) => {
       req.session.save((error) => {
@@ -340,6 +358,7 @@ export async function createGoogleLinkNonce(
     const nonce = randomBytes(32).toString('base64url');
 
     req.session.googleLinkNonce = nonce;
+    req.session.googleLinkNonceExpiresAt = Date.now() + 5 * 60 * 1000;
 
     await new Promise<void>((resolve, reject) => {
       req.session.save((error) => {
@@ -366,9 +385,25 @@ export async function linkGoogleAccount(
   try {
     const { idToken } = req.body as GoogleLinkInput;
     const userId = req.session.userId;
-    const expectedNonce = req.session.googleLinkNonce;
 
-    if (!expectedNonce) {
+    const expectedNonce = req.session.googleLinkNonce;
+    const nonceExpiresAt = req.session.googleLinkNonceExpiresAt;
+
+    if (!expectedNonce || !nonceExpiresAt || Date.now() >= nonceExpiresAt) {
+      delete req.session.googleLinkNonce;
+      delete req.session.googleLinkNonceExpiresAt;
+
+      await new Promise<void>((resolve, reject) => {
+        req.session.save((error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+
+          resolve();
+        });
+      });
+
       res.status(400).json({
         error: {
           code: 'GOOGLE_LINK_NONCE_MISSING',
@@ -380,6 +415,8 @@ export async function linkGoogleAccount(
 
     // Consume the nonce before validating the token.
     delete req.session.googleLinkNonce;
+
+    delete req.session.googleLinkNonceExpiresAt;
 
     await new Promise<void>((resolve, reject) => {
       req.session.save((error) => {

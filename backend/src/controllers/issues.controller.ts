@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { prisma } from '../lib/prisma.js';
+import { logSanitizedError } from '../lib/safe-error-logger.js';
 import { fetchProviderIssue, parseIssueUrl } from '../services/issues/index.js';
 
 import { synchronizeIssue } from '../services/synchronization/issue-sync.service.js';
@@ -436,7 +437,7 @@ export async function createIssue(
         return;
       }
 
-      console.error('Issue provider fetch failed:', error);
+      logSanitizedError('Issue provider fetch failed:', error);
 
       res.status(502).json({
         error: {

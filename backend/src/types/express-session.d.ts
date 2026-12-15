@@ -7,8 +7,13 @@ declare module 'express-session' {
     gitlabOAuthState?: string;
     gitlabOAuthCodeVerifier?: string;
     gitlabOAuthStartedAt?: number;
+
     googleAuthNonce?: string;
+    googleAuthNonceExpiresAt?: number;
+
     googleLinkNonce?: string;
+    googleLinkNonceExpiresAt?: number;
+
     githubOAuthState?: string;
     githubOAuthCodeVerifier?: string;
     githubOAuthStartedAt?: number;

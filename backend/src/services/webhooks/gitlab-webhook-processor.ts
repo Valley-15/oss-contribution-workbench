@@ -1,5 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
-
+import { logSanitizedError } from '../../lib/safe-error-logger.js';
 import {
   claimDueWebhookDeliveries,
   markWebhookDeliveryFailed,
@@ -217,7 +217,7 @@ async function processDelivery(
         getRetryDelay(delivery.attempts),
       );
     } catch (markError) {
-      console.error(
+      logSanitizedError(
         `Failed to update GitLab webhook delivery status: ${delivery.deliveryId}`,
         markError,
       );
@@ -225,7 +225,7 @@ async function processDelivery(
       throw markError;
     }
 
-    console.error(
+    logSanitizedError(
       `GitLab webhook processing failed: ${delivery.deliveryId}`,
       error,
     );

@@ -113,15 +113,12 @@ export async function markWebhookDeliveryProcessed(
 export async function markWebhookDeliveryFailed(
   id: string,
   lockedAt: Date,
-  error: unknown,
+  _error: unknown,
   retryDelayMs: number,
 ): Promise<void> {
   if (!Number.isInteger(retryDelayMs) || retryDelayMs < 0) {
     throw new Error('Webhook retry delay must be a non-negative integer.');
   }
-
-  const message =
-    error instanceof Error ? error.message : 'Unknown webhook processing error';
 
   await prisma.$executeRaw`
     UPDATE "WebhookDelivery"
@@ -133,7 +130,7 @@ export async function markWebhookDeliveryFailed(
           THEN NOW() + (${retryDelayMs} * INTERVAL '1 millisecond')
         ELSE NULL
       END,
-      "lastError" = ${message.slice(0, 10000)},
+      "lastError" = ${'Webhook processing failed. See server logs for details.'},
       "updatedAt" = NOW()
     WHERE
       "id" = ${id}

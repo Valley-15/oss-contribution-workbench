@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
+import { logSanitizedError } from '../../lib/safe-error-logger.js';
 import { AppError } from '../../lib/app-error.js';
 import { SyncResourceType } from '../../generated/prisma/enums.js';
 
@@ -116,7 +117,7 @@ export async function executeSyncJob(job: ClaimedSyncJob): Promise<void> {
         return;
       }
     } catch (error) {
-      console.error(`Failed to renew job heartbeat: ${job.id}`, error);
+      logSanitizedError(`Failed to renew job heartbeat: ${job.id}`, error);
     }
 
     if (!heartbeatStopped) {
@@ -165,8 +166,7 @@ export async function executeSyncJob(job: ClaimedSyncJob): Promise<void> {
       `Synchronization completed: ${job.resourceType} ${job.resourceId}`,
     );
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : 'Unknown synchronization error';
+    const message = 'Synchronization failed. See server logs for details.';
 
     const retryable = isRetryableError(error);
     const hasAttemptsRemaining = job.attempts < job.maxAttempts;
@@ -242,18 +242,18 @@ export async function executeSyncJob(job: ClaimedSyncJob): Promise<void> {
 
     if (result[0].status === 'PENDING') {
       if (result[0].rerunWasRequested) {
-        console.warn(
+        logSanitizedError(
           `Synchronization failed, but a requested rerun was scheduled immediately: ${job.resourceType} ${job.resourceId}`,
           error,
         );
       } else {
-        console.warn(
+        logSanitizedError(
           `Synchronization will retry in ${retryDelayMs / 1000} seconds: ${job.resourceType} ${job.resourceId}`,
           error,
         );
       }
     } else {
-      console.error(
+      logSanitizedError(
         `Synchronization permanently failed: ${job.resourceType} ${job.resourceId}`,
         error,
       );

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 const GITLAB_BASE_URL = 'https://gitlab.com';
 const GITLAB_API_URL = `${GITLAB_BASE_URL}/api/v4`;
+const GITLAB_REQUEST_TIMEOUT_MS = 10_000;
 
 const REQUIRED_SCOPES = ['read_api', 'read_user'];
 
@@ -88,6 +89,7 @@ async function requestGitLabTokens(
       Accept: 'application/json',
     },
     body: parameters,
+    signal: AbortSignal.timeout(GITLAB_REQUEST_TIMEOUT_MS),
   });
 
   if (!response.ok) {
@@ -155,6 +157,7 @@ export async function fetchGitLabProfile(
       Authorization: `Bearer ${accessToken}`,
       Accept: 'application/json',
     },
+    signal: AbortSignal.timeout(GITLAB_REQUEST_TIMEOUT_MS),
   });
 
   if (!response.ok) {

@@ -435,7 +435,10 @@ test('GitHub and GitLab webhook processors schedule the correct synchronization 
 
   assert.equal(failedRecord?.status, 'FAILED');
   assert.equal(failedRecord?.attempts, 1);
-  assert.equal(failedRecord?.lastError, 'Simulated database failure');
+  assert.equal(
+    failedRecord?.lastError,
+    'Webhook processing failed. See server logs for details.',
+  );
   assert.ok(failedRecord?.nextAttemptAt);
   assert.ok(failedRecord.nextAttemptAt.getTime() > Date.now());
 });

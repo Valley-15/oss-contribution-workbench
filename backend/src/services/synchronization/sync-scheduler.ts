@@ -1,3 +1,4 @@
+import { logSanitizedError } from '../../lib/safe-error-logger.js';
 import {
   discoverSyncJobs,
   claimDueSyncJobs,
@@ -29,7 +30,10 @@ async function processSyncJobs(): Promise<void> {
     try {
       await processGitHubWebhookDeliveries();
     } catch (error) {
-      console.error('GitHub webhook processor encountered an error:', error);
+      logSanitizedError(
+        'GitHub webhook processor encountered an error:',
+        error,
+      );
     }
 
     // Process GitLab webhook deliveries independently.
@@ -37,7 +41,10 @@ async function processSyncJobs(): Promise<void> {
     try {
       await processGitLabWebhookDeliveries();
     } catch (error) {
-      console.error('GitLab webhook processor encountered an error:', error);
+      logSanitizedError(
+        'GitLab webhook processor encountered an error:',
+        error,
+      );
     }
 
     // Continue with the existing synchronization workflow.
@@ -64,7 +71,10 @@ async function processSyncJobs(): Promise<void> {
 
       await Promise.all(jobs.map((job) => executeSyncJob(job)));
     } catch (error) {
-      console.error('Synchronization scheduler encountered an error:', error);
+      logSanitizedError(
+        'Synchronization scheduler encountered an error:',
+        error,
+      );
     }
   })();
 

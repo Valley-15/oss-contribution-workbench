@@ -431,3 +431,73 @@ test('rejects invalid GitLab user profiles', async (t) => {
     message: 'GitLab returned an invalid user profile.',
   });
 });
+
+test('applies a 10-second timeout to GitLab token requests', async (t) => {
+  const timeoutDurations: number[] = [];
+  const requestSignals: AbortSignal[] = [];
+
+  t.mock.method(AbortSignal, 'timeout', (milliseconds: number): AbortSignal => {
+    timeoutDurations.push(milliseconds);
+    return new AbortController().signal;
+  });
+
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (_url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      assert.ok(init?.signal instanceof AbortSignal);
+      requestSignals.push(init.signal);
+
+      return new Response(
+        JSON.stringify({
+          access_token: 'test-access-token',
+          refresh_token: 'test-refresh-token',
+          token_type: 'Bearer',
+          expires_in: 3600,
+          created_at: 1,
+          scope: 'read_api read_user',
+        }),
+        { status: 200 },
+      );
+    },
+  );
+
+  await exchangeGitLabAuthorizationCode('test-code', 'test-verifier');
+  await refreshGitLabAccessToken('test-refresh-token');
+
+  assert.deepEqual(timeoutDurations, [10_000, 10_000]);
+  assert.equal(requestSignals.length, 2);
+});
+
+test('applies a 10-second timeout to GitLab profile requests', async (t) => {
+  const timeoutDurations: number[] = [];
+  let requestSignal: AbortSignal | undefined;
+
+  t.mock.method(AbortSignal, 'timeout', (milliseconds: number): AbortSignal => {
+    timeoutDurations.push(milliseconds);
+    return new AbortController().signal;
+  });
+
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (_url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      requestSignal = init?.signal as AbortSignal;
+
+      return new Response(
+        JSON.stringify({
+          id: 123,
+          username: 'test-gitlab-user',
+          name: 'Test GitLab User',
+          email: 'test@example.com',
+        }),
+        { status: 200 },
+      );
+    },
+  );
+
+  await fetchGitLabProfile('test-access-token');
+
+  assert.deepEqual(timeoutDurations, [10_000]);
+  assert.ok(requestSignal instanceof AbortSignal);
+});

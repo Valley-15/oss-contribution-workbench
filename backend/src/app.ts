@@ -8,6 +8,7 @@ import { logger } from './middleware/logger.js';
 import { sessionMiddleware } from './middleware/session.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { csrfProtection } from './middleware/csrf-protection.js';
+import { getFrontendOrigin } from './config/frontend-origin.js';
 
 const app = express();
 
@@ -15,7 +16,7 @@ app.use(logger);
 
 app.use(
   cors({
-    origin: 'http://localhost:3000',
+    origin: getFrontendOrigin(),
     credentials: true,
   }),
 );

@@ -1,5 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
-
+import { logSanitizedError } from '../../lib/safe-error-logger.js';
 import {
   claimDueWebhookDeliveries,
   markWebhookDeliveryFailed,
@@ -259,7 +259,7 @@ async function processDelivery(
         retryDelay,
       );
     } catch (markError) {
-      console.error(
+      logSanitizedError(
         `Failed to update GitHub webhook delivery status: ${delivery.deliveryId}`,
         markError,
       );
@@ -267,7 +267,7 @@ async function processDelivery(
       throw markError;
     }
 
-    console.error(
+    logSanitizedError(
       `GitHub webhook processing failed: ${delivery.deliveryId}`,
       error,
     );

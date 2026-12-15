@@ -10,6 +10,7 @@ import {
   generateGitLabOAuthState,
 } from '../services/gitlab-oauth.service.js';
 import { encryptOAuthToken } from '../services/oauth-token-encryption.js';
+import { getFrontendUrl } from '../config/frontend-origin.js';
 
 const OAUTH_SESSION_MAX_AGE = 10 * 60 * 1000;
 
@@ -37,13 +38,7 @@ function clearOAuthSession(req: Request): void {
 }
 
 function redirectToSettings(res: Response, status: string): void {
-  const frontendUrl = process.env.FRONTEND_URL;
-
-  if (!frontendUrl) {
-    throw new Error('FRONTEND_URL is not configured.');
-  }
-
-  const url = new URL('/settings', frontendUrl);
+  const url = new URL('/settings', getFrontendUrl());
   url.searchParams.set('gitlab', status);
 
   res.redirect(url.toString());

@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
+import { logSanitizedError } from '../../lib/safe-error-logger.js';
 import { AppError } from '../../lib/app-error.js';
 import { fetchProviderIssue, parseIssueUrl } from '../issues/index.js';
 
@@ -105,7 +106,7 @@ export async function synchronizeIssue(issueId: string, userId: string) {
       );
     }
 
-    console.error('Issue synchronization failed:', error);
+    logSanitizedError('Issue synchronization failed:', error);
 
     throw new AppError(
       502,

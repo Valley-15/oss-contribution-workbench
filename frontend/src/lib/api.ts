@@ -56,9 +56,12 @@ async function apiRequest<T>(
     }
 
     const retryAfterHeader = response.headers.get('Retry-After');
+    const parsedRetryAfter = retryAfterHeader
+      ? Number(retryAfterHeader)
+      : Number.NaN;
 
-    const retryAfter = retryAfterHeader
-      ? Math.max(0, Math.ceil(Number(retryAfterHeader)))
+    const retryAfter = Number.isFinite(parsedRetryAfter)
+      ? Math.max(0, Math.ceil(parsedRetryAfter))
       : null;
 
     throw new ApiError(message, response.status, retryAfter);

@@ -178,7 +178,10 @@ test('webhook delivery claiming, retries, recovery and lock ownership', async ()
 
   assert.equal(failedRecord?.status, 'FAILED');
   assert.equal(failedRecord?.lockedAt, null);
-  assert.equal(failedRecord?.lastError, 'Temporary provider failure');
+  assert.equal(
+    failedRecord?.lastError,
+    'Webhook processing failed. See server logs for details.',
+  );
   assert.ok(failedRecord?.nextAttemptAt);
   assert.ok(failedRecord.nextAttemptAt.getTime() > Date.now());
 

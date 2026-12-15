@@ -122,10 +122,7 @@ export async function recoverStaleSyncJobs(
       END,
       "lastError" = CASE
         WHEN "attempts" >= "maxAttempts"
-          THEN COALESCE(
-            "lastError",
-            'Job exhausted its attempts after its worker stopped unexpectedly.'
-          )
+          THEN 'Job exhausted its attempts after its worker stopped unexpectedly.'
         ELSE 'Job recovered after its worker stopped unexpectedly.'
       END,
       "updatedAt" = NOW()

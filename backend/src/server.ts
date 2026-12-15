@@ -1,20 +1,17 @@
 import 'dotenv/config';
 
-import app from './app.js';
-import { prisma } from './lib/prisma.js';
+import type { Server } from 'node:http';
 
-import {
-  startSyncScheduler,
-  stopSyncScheduler,
-} from './services/synchronization/sync-scheduler.js';
+import { validateEnvironment } from './config/environment.js';
 
-const server = app.listen(3001, () => {
-  console.log('API running on http://localhost:3001');
+import { logSanitizedError } from './lib/safe-error-logger.js';
 
-  startSyncScheduler();
-});
-
+let server: Server | null = null;
 let isShuttingDown = false;
+
+let disconnectPrisma: (() => Promise<void>) | null = null;
+let closeRedisConnection: (() => Promise<void>) | null = null;
+let stopScheduler: (() => Promise<void>) | null = null;
 
 async function shutdown(signal: string): Promise<void> {
   if (isShuttingDown) {
@@ -25,26 +22,34 @@ async function shutdown(signal: string): Promise<void> {
 
   console.log(`${signal} received. Shutting down gracefully...`);
 
-  const serverClosed = new Promise<void>((resolve, reject) => {
-    server.close((error) => {
-      if (error) {
-        reject(error);
-      } else {
-        resolve();
-      }
-    });
-  });
-
   try {
-    await stopSyncScheduler();
+    if (stopScheduler) {
+      await stopScheduler();
+    }
 
-    await serverClosed;
+    if (server?.listening) {
+      await new Promise<void>((resolve, reject) => {
+        server!.close((error) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve();
+          }
+        });
+      });
+    }
 
-    await prisma.$disconnect();
+    if (closeRedisConnection) {
+      await closeRedisConnection();
+    }
 
-    console.log('Database connection closed.');
+    if (disconnectPrisma) {
+      await disconnectPrisma();
+    }
+
+    console.log('Redis and database connections closed.');
   } catch (error) {
-    console.error('Error during graceful shutdown:', error);
+    logSanitizedError('Error during graceful shutdown:', error);
     process.exitCode = 1;
   }
 }
@@ -55,4 +60,62 @@ process.on('SIGINT', () => {
 
 process.on('SIGTERM', () => {
   void shutdown('SIGTERM');
+});
+
+async function startServer(): Promise<void> {
+  // Validate configuration before loading modules that depend on environment variables.
+  validateEnvironment();
+
+  // Load application dependencies only after environment validation succeeds.
+  const [database, redis, scheduler] = await Promise.all([
+    import('./lib/prisma.js'),
+    import('./lib/redis.js'),
+    import('./services/synchronization/sync-scheduler.js'),
+  ]);
+
+  disconnectPrisma = () => database.prisma.$disconnect();
+  closeRedisConnection = redis.closeRedis;
+  stopScheduler = scheduler.stopSyncScheduler;
+
+  // Connect Redis before importing the application and its rate-limit stores.
+  await redis.connectRedis();
+
+  if (isShuttingDown) {
+    await redis.closeRedis();
+    await database.prisma.$disconnect();
+    return;
+  }
+
+  // Dynamic import ensures Redis is connected before rate-limit store initialization.
+  const { default: app } = await import('./app.js');
+
+  if (isShuttingDown) {
+    await redis.closeRedis();
+    await database.prisma.$disconnect();
+    return;
+  }
+
+  server = app.listen(3001, () => {
+    console.log('API running on http://localhost:3001');
+
+    scheduler.startSyncScheduler();
+  });
+}
+
+void startServer().catch(async (error: unknown) => {
+  logSanitizedError('Failed to start API server:', error);
+
+  try {
+    if (closeRedisConnection) {
+      await closeRedisConnection();
+    }
+
+    if (disconnectPrisma) {
+      await disconnectPrisma();
+    }
+  } catch (shutdownError) {
+    logSanitizedError('Startup cleanup failed:', shutdownError);
+  }
+
+  process.exitCode = 1;
 });

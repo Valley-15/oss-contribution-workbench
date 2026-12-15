@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 
-const trustedOrigin = 'http://localhost:3000';
+import { getFrontendOrigin } from '../config/frontend-origin.js';
 
 const stateChangingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -16,7 +16,7 @@ export function csrfProtection(
 
   const origin = req.get('origin');
 
-  if (!origin || origin !== trustedOrigin) {
+  if (!origin || origin !== getFrontendOrigin()) {
     res.status(403).json({
       error: {
         code: 'CSRF_VALIDATION_FAILED',
