@@ -377,9 +377,7 @@ export default function IssuesPage() {
           }}
         >
           <h1 className="font-serif text-3xl font-bold text-[#493321]">
-            {sessionExpired
-              ? 'Your session has expired'
-              : 'Repositories unavailable'}
+            {sessionExpired ? 'Your session has expired' : 'Issues unavailable'}
           </h1>
 
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">
