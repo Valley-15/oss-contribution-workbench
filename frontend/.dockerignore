@@ -1,0 +1,35 @@
+
+# Dependencies
+node_modules
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Git
+.git
+.gitignore
+
+# Next.js build output
+.next
+out
+
+# Build and test output
+dist
+coverage
+build
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor and operating system files
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.swp

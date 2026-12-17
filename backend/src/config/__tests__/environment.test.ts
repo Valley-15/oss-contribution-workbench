@@ -45,6 +45,8 @@ const validProductionEnvironment: Record<string, string> = {
   SMTP_USER: 'test-user',
   SMTP_PASSWORD: 'test-password',
   SMTP_FROM: 'noreply@example.com',
+  GITHUB_WEBHOOK_SECRET: 'test-github-webhook-secret',
+  GITLAB_WEBHOOK_SECRET: 'test-gitlab-webhook-secret',
 };
 
 test('skips production validation outside production', () => {
@@ -81,6 +83,8 @@ test('reports all missing required production variables', () => {
           assert.match(error.message, /REDIS_URL is required/);
           assert.match(error.message, /FRONTEND_URL is required/);
           assert.match(error.message, /SMTP_HOST is required/);
+          assert.match(error.message, /GITHUB_WEBHOOK_SECRET is required/);
+          assert.match(error.message, /GITLAB_WEBHOOK_SECRET is required/);
           return true;
         },
       );

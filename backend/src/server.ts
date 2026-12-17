@@ -95,8 +95,11 @@ async function startServer(): Promise<void> {
     return;
   }
 
-  server = app.listen(3001, () => {
-    console.log('API running on http://localhost:3001');
+  const port = Number(process.env.PORT) || 3001;
+  const host = '0.0.0.0';
+
+  server = app.listen(port, host, () => {
+    console.log(`API server listening on ${host}:${port}`);
 
     scheduler.startSyncScheduler();
   });

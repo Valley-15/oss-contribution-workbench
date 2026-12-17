@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 
 import {
+  API_BASE_URL,
   apiDelete,
   apiGet,
   apiPost,
@@ -37,9 +38,6 @@ import {
   renderGoogleIdentityButton,
   type GoogleCredentialResponse,
 } from '@/lib/google-identity';
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
 
 // Use the same parchment artwork throughout the Settings page.
 // This matches the nested cards in the Issues page.

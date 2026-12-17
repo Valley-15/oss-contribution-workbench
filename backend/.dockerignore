@@ -1,0 +1,39 @@
+
+# Dependencies
+node_modules
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Git
+.git
+.gitignore
+
+# Generated output
+dist
+coverage
+
+# Generated Prisma client
+src/generated/prisma
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor and operating system files
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.swp
+
+# Agent configuration and local tooling
+.agents
+.claude
+.windsurf
+skills-lock.json
