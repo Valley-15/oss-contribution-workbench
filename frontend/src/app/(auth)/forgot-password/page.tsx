@@ -115,12 +115,12 @@ export default function ForgotPasswordPage() {
   useEffect(() => {
     if (resendSeconds <= 0) return;
 
-    const timer = window.setInterval(() => {
+    const timer = window.setTimeout(() => {
       setResendSeconds((current) => Math.max(0, current - 1));
     }, 1000);
 
-    return () => window.clearInterval(timer);
-  }, [resendSeconds > 0]);
+    return () => window.clearTimeout(timer);
+  }, [resendSeconds]);
 
   function formatTime(seconds: number) {
     const minutes = Math.floor(seconds / 60);
