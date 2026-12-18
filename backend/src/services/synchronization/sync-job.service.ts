@@ -209,3 +209,25 @@ export async function scheduleImmediateSync(
       "updatedAt" = NOW()
   `;
 }
+
+export async function reactivateFailedSyncJob(
+  resourceId: string,
+): Promise<void> {
+  await prisma.syncJob.updateMany({
+    where: {
+      resourceId,
+      status: 'FAILED',
+    },
+    data: {
+      status: 'PENDING',
+      attempts: 0,
+      nextRunAt: new Date(Date.now() + 15 * 60 * 1000),
+      rerunRequested: false,
+      lockedAt: null,
+      heartbeatAt: null,
+      startedAt: null,
+      completedAt: null,
+      lastError: null,
+    },
+  });
+}

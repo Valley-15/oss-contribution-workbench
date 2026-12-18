@@ -4,6 +4,7 @@ import { logSanitizedError } from '../lib/safe-error-logger.js';
 import { fetchProviderIssue, parseIssueUrl } from '../services/issues/index.js';
 
 import { synchronizeIssue } from '../services/synchronization/issue-sync.service.js';
+import { reactivateFailedSyncJob } from '../services/synchronization/sync-job.service.js';
 import type {
   CreateIssueInput,
   IssuePaginationInput,
@@ -503,6 +504,8 @@ export async function syncIssue(
     const userId = req.session.userId as string;
 
     const issue = await synchronizeIssue(issueId, userId);
+
+    await reactivateFailedSyncJob(issueId);
 
     res.status(200).json({
       message: 'Issue synchronized successfully.',

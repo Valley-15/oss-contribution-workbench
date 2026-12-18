@@ -6,7 +6,7 @@ import type {
 } from '../validation/repositories.js';
 import { prisma } from '../lib/prisma.js';
 import { synchronizeRepository } from '../services/synchronization/repository-sync.service.js';
-
+import { reactivateFailedSyncJob } from '../services/synchronization/sync-job.service.js';
 export async function getRepositories(
   req: Request,
   res: Response,
@@ -319,6 +319,8 @@ export async function syncRepository(
     const repositoryId = req.params.id as string;
 
     const repository = await synchronizeRepository(repositoryId, userId);
+
+    await reactivateFailedSyncJob(repositoryId);
 
     res.status(200).json({
       message: 'Repository synchronized successfully',

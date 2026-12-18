@@ -8,7 +8,7 @@ import {
 } from '../services/pull-requests/index.js';
 
 import { synchronizePullRequest } from '../services/synchronization/pull-request-sync.service.js';
-
+import { reactivateFailedSyncJob } from '../services/synchronization/sync-job.service.js';
 import type {
   PullRequestPaginationInput,
   UpdatePullRequestWorkflowInput,
@@ -491,6 +491,8 @@ export async function syncPullRequest(
     const pullRequestId = req.params.id as string;
 
     const pullRequest = await synchronizePullRequest(pullRequestId, userId);
+
+    await reactivateFailedSyncJob(pullRequestId);
 
     res.status(200).json({
       message: 'Pull request synchronized successfully.',
