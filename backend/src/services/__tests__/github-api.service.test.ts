@@ -370,6 +370,57 @@ test('retrieves and combines results from multiple pages', async (t) => {
   assert.equal(requestedUrls.length, 2);
 });
 
+test('reuses cached pagination data when GitHub returns 304', async (t) => {
+  let firstPageRequestCount = 0;
+
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (url: RequestInfo | URL): Promise<Response> => {
+      const requestedUrl = String(url);
+
+      if (requestedUrl.endsWith('/test-pagination-304?page=2')) {
+        return new Response(JSON.stringify([{ id: 2 }]), {
+          status: 200,
+        });
+      }
+
+      firstPageRequestCount++;
+
+      if (firstPageRequestCount === 1) {
+        return new Response(JSON.stringify([{ id: 1 }]), {
+          status: 200,
+          headers: {
+            ETag: '"pagination-test-etag"',
+            Link: '<https://api.github.com/test-pagination-304?page=2>; rel="next"',
+          },
+        });
+      }
+
+      return new Response(null, {
+        status: 304,
+      });
+    },
+  );
+
+  const options = {
+    accessToken: 'test-token',
+    userId: 'pagination-304-user',
+  };
+
+  // First request stores the page and its ETag in the cache.
+  await requestGitHub('/test-pagination-304', options);
+
+  // Forced refresh receives 304 but should reuse the cached page.
+  const results = await paginateGitHub<{ id: number }>('/test-pagination-304', {
+    ...options,
+    forceRefresh: true,
+  });
+
+  assert.deepEqual(results, [{ id: 1 }, { id: 2 }]);
+  assert.equal(firstPageRequestCount, 2);
+});
+
 test('handles pagination responses without a next page', async (t) => {
   t.mock.method(
     globalThis,
@@ -639,32 +690,45 @@ test('revalidates expired cache entries using their ETag', async (t) => {
   assert.equal(response.notModified, true);
 });
 
-test('returns an empty result for 304 responses without cached data', async (t) => {
-  let capturedIfNoneMatch: string | null = null;
+test('retries without an ETag when a 304 response has no cached data', async (t) => {
+  let requestCount = 0;
+  const capturedEtags: Array<string | null> = [];
 
   t.mock.method(
     globalThis,
     'fetch',
     async (_url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-      const headers = new Headers(init?.headers);
-      capturedIfNoneMatch = headers.get('If-None-Match');
+      requestCount++;
 
-      return new Response(null, {
-        status: 304,
+      const headers = new Headers(init?.headers);
+      capturedEtags.push(headers.get('If-None-Match'));
+
+      if (requestCount === 1) {
+        return new Response(null, {
+          status: 304,
+        });
+      }
+
+      return new Response(JSON.stringify({ value: 'retried-data' }), {
+        status: 200,
       });
     },
   );
 
-  const response = await requestGitHub('/test-cache-empty-304', {
-    accessToken: 'test-token',
-    userId: 'cache-empty-304-user',
-    etag: '"caller-managed-etag"',
-  });
+  const response = await requestGitHub<{ value: string }>(
+    '/test-cache-empty-304',
+    {
+      accessToken: 'test-token',
+      userId: 'cache-empty-304-user',
+      etag: '"caller-managed-etag"',
+    },
+  );
 
-  assert.equal(capturedIfNoneMatch, '"caller-managed-etag"');
-  assert.equal(response.data, null);
-  assert.equal(response.status, 304);
-  assert.equal(response.notModified, true);
+  assert.equal(requestCount, 2);
+  assert.deepEqual(capturedEtags, ['"caller-managed-etag"', null]);
+  assert.deepEqual(response.data, { value: 'retried-data' });
+  assert.equal(response.status, 200);
+  assert.equal(response.notModified, false);
 });
 
 test('evicts old cache entries when the cache reaches its limit', async (t) => {

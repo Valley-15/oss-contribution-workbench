@@ -469,7 +469,7 @@ export async function requestGitHub<T>(
     headers.set('If-None-Match', conditionalEtag);
   }
 
-  const response = await fetchGitHubWithRetry(
+  let response = await fetchGitHubWithRetry(
     `${GITHUB_API_BASE_URL}${path}`,
     {
       method: 'GET',
@@ -478,7 +478,24 @@ export async function requestGitHub<T>(
     options.timeoutMs ?? REQUEST_TIMEOUT_MS,
   );
 
-  const rateLimit = getRateLimit(response);
+  let rateLimit = getRateLimit(response);
+
+  // A 304 response without a cached body cannot be used.
+  // Retry once without the conditional ETag to retrieve the actual data.
+  if (response.status === 304 && !cachedEntry && headers.has('If-None-Match')) {
+    headers.delete('If-None-Match');
+
+    response = await fetchGitHubWithRetry(
+      `${GITHUB_API_BASE_URL}${path}`,
+      {
+        method: 'GET',
+        headers,
+      },
+      options.timeoutMs ?? REQUEST_TIMEOUT_MS,
+    );
+
+    rateLimit = getRateLimit(response);
+  }
 
   if (response.status === 304) {
     if (cachedEntry) {
@@ -596,7 +613,7 @@ export async function paginateGitHub<T>(
       options,
     );
 
-    if (response.notModified || response.data === null) {
+    if (response.data === null) {
       throw new Error('UNEXPECTED_EMPTY_GITHUB_PAGE');
     }
 

@@ -68,18 +68,8 @@ export async function synchronizePullRequest(
       forceRefresh: true,
     });
   } catch (error) {
-    const errorType = error instanceof Error ? error.name : 'UnknownError';
-    const errorMessage =
-      error instanceof Error ? error.message : 'Non-Error value thrown';
-
-    console.error('[PR SYNC DIAGNOSTIC]', {
-      stage: 'provider-fetch',
-      platform: parsedUrl.platform,
-      errorType,
-      errorMessage,
-    });
-
-    const code = errorMessage;
+    const code =
+      error instanceof Error ? error.message : 'UNKNOWN_PROVIDER_ERROR';
 
     switch (code) {
       case 'PROVIDER_PR_NOT_FOUND':
