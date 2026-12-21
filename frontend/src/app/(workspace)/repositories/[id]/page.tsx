@@ -21,6 +21,7 @@ import {
   ApiError,
   ApiConnectionError,
 } from '@/lib/api';
+import { trackEvent } from '@/lib/analytics/client';
 import RemoveRepositoryDialog from '@/components/repositories/remove-repository-dialog';
 
 type Repository = {
@@ -379,6 +380,10 @@ export default function RepositoryDetailsPage() {
 
     try {
       await apiDelete(`/repositories/${repositoryId}`);
+
+      trackEvent('repository_removed', {
+        provider: repository.platform.toLowerCase(),
+      });
 
       router.push('/repositories');
       router.refresh();

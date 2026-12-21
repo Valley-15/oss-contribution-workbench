@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { apiPost, ApiError, ApiConnectionError } from '@/lib/api';
+import { trackEvent } from '@/lib/analytics/client';
 
 type RegisterResponse = {
   message: string;
@@ -79,6 +80,8 @@ export default function RegisterPage() {
         email,
         password,
       });
+
+      trackEvent('signup_completed');
 
       setSuccess(true);
     } catch (err) {

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Link2, X } from 'lucide-react';
 import { apiPost, ApiError, ApiConnectionError } from '@/lib/api';
+import { trackEvent } from '@/lib/analytics/client';
 
 type RepositoryPlatform = 'GITHUB' | 'GITLAB';
 
@@ -290,6 +291,10 @@ export default function AddRepositoryDialog({
         url: preview.url,
         description: preview.description,
         defaultBranch: preview.defaultBranch,
+      });
+
+      trackEvent('repository_added', {
+        provider: preview.platform.toLowerCase(),
       });
 
       onRepositoryAdded?.();

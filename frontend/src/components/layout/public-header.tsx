@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Menu, X, ArrowRight } from 'lucide-react';
-
+import { trackEvent } from '@/lib/analytics/client';
 const navigation = [
   { label: 'Product preview', target: 'features' },
   { label: 'How it fits', target: 'positioning' },
@@ -97,6 +97,7 @@ export default function PublicHeader() {
 
           <Link
             href="/register"
+            onClick={() => trackEvent('signup_cta_clicked')}
             className="group inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#53613d] bg-gradient-to-b from-[#788653] to-[#53613d] px-6 font-serif text-sm font-bold text-[#fff8e9] shadow-[0_4px_0_#414d30,0_7px_14px_rgba(73,51,33,0.16)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_5px_0_#414d30,0_10px_18px_rgba(73,51,33,0.20)] active:translate-y-1 active:shadow-[0_1px_0_#414d30] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#68734d]"
           >
             Create account
@@ -156,7 +157,10 @@ export default function PublicHeader() {
 
             <Link
               href="/register"
-              onClick={closeMenu}
+              onClick={() => {
+                trackEvent('signup_cta_clicked');
+                closeMenu();
+              }}
               className="flex min-h-11 items-center justify-center gap-1 rounded-xl border border-[#53613d] bg-gradient-to-b from-[#788653] to-[#53613d] px-2 font-serif text-sm font-bold text-[#fff8e9] shadow-[0_3px_0_#414d30] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:translate-y-0"
             >
               Create account

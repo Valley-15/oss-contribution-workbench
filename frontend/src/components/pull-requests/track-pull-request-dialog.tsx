@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { X, GitPullRequest, LoaderCircle } from 'lucide-react';
 import { ApiConnectionError, ApiError } from '@/lib/api';
 import { trackPullRequest } from '@/lib/pull-request-api';
+import { trackEvent } from '@/lib/analytics/client';
 
 type TrackPullRequestDialogProps = {
   onClose: () => void;
@@ -26,6 +27,9 @@ export default function TrackPullRequestDialog({
 
     try {
       await trackPullRequest({ url: url.trim() });
+
+      trackEvent('pull_request_tracking_started');
+
       onTracked();
     } catch (err) {
       if (err instanceof ApiError) {

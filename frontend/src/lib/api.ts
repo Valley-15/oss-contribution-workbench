@@ -1,3 +1,5 @@
+import { trackEvent } from '@/lib/analytics/client';
+
 export const API_BASE_URL =
   process.env.NODE_ENV === 'production'
     ? '/api/v1'
@@ -41,6 +43,10 @@ async function apiRequest<T>(
     });
   } catch (error) {
     if (error instanceof TypeError) {
+      trackEvent('application_error', {
+        error_category: 'network',
+      });
+
       throw new ApiConnectionError();
     }
 
@@ -65,6 +71,13 @@ async function apiRequest<T>(
     const retryAfter = Number.isFinite(parsedRetryAfter)
       ? Math.max(0, Math.ceil(parsedRetryAfter))
       : null;
+
+    if (response.status >= 500) {
+      trackEvent('application_error', {
+        error_category: 'server',
+        status_code: response.status,
+      });
+    }
 
     throw new ApiError(message, response.status, retryAfter);
   }

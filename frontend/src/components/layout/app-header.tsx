@@ -5,6 +5,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, LogOut, UserRound, LoaderCircle, X } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
+import {
+  identifyAnalyticsUser,
+  resetAnalyticsIdentity,
+} from '@/lib/analytics/client';
 
 const pageNames: Record<string, string> = {
   '/dashboard': 'Overview',
@@ -17,6 +21,7 @@ const pageNames: Record<string, string> = {
 
 type CurrentUserResponse = {
   user: {
+    id: string;
     name: string;
     email: string;
   };
@@ -60,6 +65,7 @@ export default function AppHeader() {
 
         if (active) {
           setUser(response.user);
+          identifyAnalyticsUser(response.user.id);
         }
       } catch {
         // Keep the header usable if account details cannot be loaded.
@@ -101,6 +107,7 @@ export default function AppHeader() {
 
     try {
       await apiPost('/auth/logout', {});
+      resetAnalyticsIdentity();
       window.location.replace('/login');
     } catch {
       setSignOutError('Unable to sign out. Please try again.');

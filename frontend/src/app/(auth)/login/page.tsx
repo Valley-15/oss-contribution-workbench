@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { apiGet, apiPost, ApiError, ApiConnectionError } from '@/lib/api';
+import { trackEvent } from '@/lib/analytics/client';
 import {
   renderGoogleIdentityButton,
   type GoogleCredentialResponse,
@@ -96,9 +97,17 @@ export default function LoginPage() {
           idToken: response.credential,
         });
 
+        trackEvent('login_succeeded', {
+          method: 'google',
+        });
+
         router.replace('/dashboard');
         router.refresh();
       } catch (err) {
+        trackEvent('login_failed', {
+          method: 'google',
+        });
+
         let result = 'failed';
 
         if (err instanceof ApiError && err.status === 409) {
@@ -171,9 +180,17 @@ export default function LoginPage() {
         password,
       });
 
+      trackEvent('login_succeeded', {
+        method: 'password',
+      });
+
       router.replace('/dashboard');
       router.refresh();
     } catch (err) {
+      trackEvent('login_failed', {
+        method: 'password',
+      });
+
       if (err instanceof ApiError && err.status === 401) {
         setError('The email or password you entered is incorrect.');
       } else if (err instanceof ApiConnectionError) {

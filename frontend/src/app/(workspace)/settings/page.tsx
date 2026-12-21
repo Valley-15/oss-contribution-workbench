@@ -38,7 +38,11 @@ import {
   renderGoogleIdentityButton,
   type GoogleCredentialResponse,
 } from '@/lib/google-identity';
-
+import {
+  ANALYTICS_PREFERENCES_OPEN_EVENT,
+  trackEvent,
+} from '@/lib/analytics/client';
+import { resetAnalyticsIdentity } from '@/lib/analytics/client';
 // Use the same parchment artwork throughout the Settings page.
 // This matches the nested cards in the Issues page.
 const parchmentStyle = {
@@ -162,6 +166,7 @@ const sectionLinks = [
   { label: 'Profile', href: '#profile', icon: UserRound },
   { label: 'Connected accounts', href: '#connections', icon: Plug },
   { label: 'Security', href: '#security', icon: ShieldCheck },
+  { label: 'Privacy & Analytics', href: '#privacy', icon: ShieldCheck },
   { label: 'About', href: '#about', icon: CircleHelp },
 ];
 
@@ -263,31 +268,38 @@ export default function SettingsPage() {
         // Handle GitHub callback.
         switch (githubResult) {
           case 'connected':
+            trackEvent('provider_connected', {
+              provider: 'github',
+            });
+
             setGithubSuccess(
               'Your GitHub account has been connected successfully.',
             );
             break;
 
           case 'denied':
-            setGithubError('GitHub authorization was cancelled.');
-            break;
-
           case 'invalid':
-            setGithubError(
-              'GitHub authorization could not be verified. Please try again.',
-            );
-            break;
-
           case 'expired':
-            setGithubError(
-              'Your GitHub authorization session expired. Please connect again.',
-            );
-            break;
-
           case 'already_linked':
-            setGithubError(
-              'This GitHub account is already connected to another Workbench account.',
-            );
+            trackEvent('provider_connection_failed', {
+              provider: 'github',
+            });
+
+            if (githubResult === 'denied') {
+              setGithubError('GitHub authorization was cancelled.');
+            } else if (githubResult === 'invalid') {
+              setGithubError(
+                'GitHub authorization could not be verified. Please try again.',
+              );
+            } else if (githubResult === 'expired') {
+              setGithubError(
+                'Your GitHub authorization session expired. Please connect again.',
+              );
+            } else {
+              setGithubError(
+                'This GitHub account is already connected to another Workbench account.',
+              );
+            }
             break;
 
           default:
@@ -297,31 +309,38 @@ export default function SettingsPage() {
         // Handle GitLab callback.
         switch (gitlabResult) {
           case 'connected':
+            trackEvent('provider_connected', {
+              provider: 'gitlab',
+            });
+
             setGitlabSuccess(
               'Your GitLab account has been connected successfully.',
             );
             break;
 
           case 'denied':
-            setGitlabError('GitLab authorization was cancelled.');
-            break;
-
           case 'invalid':
-            setGitlabError(
-              'GitLab authorization could not be verified. Please try again.',
-            );
-            break;
-
           case 'expired':
-            setGitlabError(
-              'Your GitLab authorization session expired. Please connect again.',
-            );
-            break;
-
           case 'already_linked':
-            setGitlabError(
-              'This GitLab account is already connected to another Workbench account.',
-            );
+            trackEvent('provider_connection_failed', {
+              provider: 'gitlab',
+            });
+
+            if (gitlabResult === 'denied') {
+              setGitlabError('GitLab authorization was cancelled.');
+            } else if (gitlabResult === 'invalid') {
+              setGitlabError(
+                'GitLab authorization could not be verified. Please try again.',
+              );
+            } else if (gitlabResult === 'expired') {
+              setGitlabError(
+                'Your GitLab authorization session expired. Please connect again.',
+              );
+            } else {
+              setGitlabError(
+                'This GitLab account is already connected to another Workbench account.',
+              );
+            }
             break;
 
           default:
@@ -597,6 +616,7 @@ export default function SettingsPage() {
     try {
       await apiPost('/auth/logout', {});
 
+      resetAnalyticsIdentity();
       window.location.replace('/login');
     } catch (error) {
       setSignOutError(getErrorMessage(error));
@@ -652,6 +672,7 @@ export default function SettingsPage() {
       );
 
       window.setTimeout(() => {
+        resetAnalyticsIdentity();
         router.replace('/login');
         router.refresh();
       }, 1500);
@@ -1870,6 +1891,60 @@ export default function SettingsPage() {
               Signing out ends your current session on this device. Your account
               and all saved data will remain intact.
             </p>
+          </section>
+
+          {/* ================================= */}
+          {/* PRIVACY & ANALYTICS */}
+          {/* ================================= */}
+
+          <section
+            id="privacy"
+            className="scroll-mt-6 rounded-xl border border-[#c49b5e] p-5 shadow-[0_2px_7px_rgba(81,51,21,0.09)] md:p-6"
+            style={parchmentStyle}
+          >
+            <div className="mb-5">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={20} className="text-[#80602d]" />
+
+                <h2 className="font-serif text-xl font-semibold text-[#493321]">
+                  Privacy & Analytics
+                </h2>
+              </div>
+
+              <p className="mt-2 font-serif text-sm leading-6 text-muted">
+                Manage your optional product analytics preference.
+              </p>
+            </div>
+
+            <div
+              className="rounded-lg border border-[#c9ad7d]/80 p-4 shadow-[0_1px_3px_rgba(81,51,21,0.06)] md:p-5"
+              style={parchmentStyle}
+            >
+              <h3 className="font-serif text-base font-bold text-[#493321]">
+                Optional product analytics
+              </h3>
+
+              <p className="mt-2 font-serif text-sm leading-relaxed text-muted">
+                Analytics help us understand how people discover and use the OSS
+                Contribution Workbench so we can improve the product. These
+                analytics are optional, and you can change your preference at
+                any time.
+              </p>
+
+              <div className="mt-4 border-t border-[#c9ad7d]/80 pt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.dispatchEvent(
+                      new Event(ANALYTICS_PREFERENCES_OPEN_EVENT),
+                    );
+                  }}
+                  className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#68734d] bg-[#52613a] px-4 font-serif text-sm font-semibold text-white transition-colors hover:bg-[#43502f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#68734d] focus-visible:ring-offset-2"
+                >
+                  Review analytics preferences
+                </button>
+              </div>
+            </div>
           </section>
 
           {/* ================================= */}

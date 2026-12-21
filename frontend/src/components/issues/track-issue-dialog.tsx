@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ExternalLink, Link2, X } from 'lucide-react';
 import { apiPost, ApiError, ApiConnectionError } from '@/lib/api';
+import { trackEvent } from '@/lib/analytics/client';
 
 type TrackIssueDialogProps = {
   open: boolean;
@@ -36,6 +37,8 @@ export default function TrackIssueDialog({
 
     try {
       await apiPost('/issues', { url: issueUrl });
+
+      trackEvent('issue_tracking_started');
 
       setUrl('');
       onTracked();
