@@ -5,3 +5,10 @@ coverage/
 
 .env*
 !.env.example
+
+# Personal development and internal project notes
+/docs/day-23-performance-optimization.md
+/docs/day-24-session-2-security-hardening.md
+/docs/phase-7-integration-audit.md
+/docs/phase-7-synchronization-architecture.md
+/docs/phase-8-background-synchronization.md
