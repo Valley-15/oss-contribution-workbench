@@ -5,7 +5,7 @@ This guide explains how to run the OSS Contribution Workbench locally using Dock
 The local Docker environment includes:
 
 - PostgreSQL 16 for persistent application data.
-- Redis 7 for caching and shared rate-limit storage.
+- Redis 7 for shared API rate-limit storage.
 - Express backend for the REST API.
 - Next.js frontend for the web application.
 - A dedicated migration service for applying Prisma database migrations.

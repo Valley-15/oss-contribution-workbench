@@ -54,8 +54,6 @@ The following variables must be configured in the Render backend service.
 | `SMTP_USER`             | Brevo SMTP username.                                                                 |
 | `SMTP_PASSWORD`         | Brevo SMTP password/key.                                                             |
 | `SMTP_FROM`             | Sender address used for application emails.                                          |
-| `GITHUB_WEBHOOK_SECRET` | Secret used to verify incoming GitHub webhook signatures.                            |
-| `GITLAB_WEBHOOK_SECRET` | Token used to authenticate incoming GitLab webhooks.                                 |
 
 ### Database connection strings
 
@@ -90,6 +88,17 @@ The connection string uses the `rediss://` protocol.
 Redis is required in production. The backend establishes its Redis connection during startup, and production startup must not proceed without the required Redis configuration.
 
 The shared Redis store is used by the application's rate-limiting implementation.
+
+### Webhook secrets
+
+Webhook secrets are configured separately from the globally required production variables.
+
+| Variable                | Purpose                                                   |
+| ----------------------- | --------------------------------------------------------- |
+| `GITHUB_WEBHOOK_SECRET` | Secret used to verify incoming GitHub webhook signatures. |
+| `GITLAB_WEBHOOK_SECRET` | Token used to authenticate incoming GitLab webhooks.      |
+
+Configure the relevant secret when enabling its corresponding webhook integration. The backend must verify incoming webhook requests before processing them.
 
 ## 3. Optional OAuth Provider Variables — Render
 

@@ -392,9 +392,17 @@ export default function AddRepositoryDialog({
           />
         </div>
 
-        <p className="mt-2 font-serif text-[11px] leading-5 text-muted">
-          Public GitHub and GitLab repositories are supported.
-        </p>
+        <div className="mt-3 rounded-md border border-[#b99866]/60 bg-[#ead5ad]/45 px-3 py-3">
+          <p className="font-serif text-[13px] leading-6 text-muted">
+            Public GitHub and GitLab repositories are supported.
+          </p>
+          <p className="mt-1 font-serif text-[13px] leading-6 text-[#52613a]">
+            <span className="font-semibold">Recommendation:</span> For the best
+            tracking experience, enter the original repository rather than a
+            personal fork. This helps you follow the project&apos;s main
+            development and contribution activity.
+          </p>
+        </div>
 
         {/* Error message */}
         {error && (
