@@ -144,7 +144,7 @@ export default function AppHeader() {
           aria-label="Open profile menu"
           className="flex min-h-10 items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-[#ead8b8]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#80602d]"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#a77c3d] bg-[#e4c58c] font-serif text-sm font-bold text-[#593b1e] shadow-sm">
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#657044] font-serif text-sm font-bold text-[#fff5e3] shadow-[0_2px_5px_rgba(65,45,20,0.18)]">
             {user ? getInitials(user.name) : 'U'}
           </div>
 

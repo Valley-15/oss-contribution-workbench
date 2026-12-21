@@ -523,82 +523,67 @@ export default function IssuesPage() {
           </span>
         </div>
 
-        <div className="grid gap-3 border-b border-[#c9ad7d]/80 px-5 py-4 md:grid-cols-3">
-          <div className="relative">
-            <label
-              htmlFor="issue-search"
-              className="mb-2 block font-serif text-xs font-semibold text-muted"
-            >
-              Search issues
-            </label>
+        <div className="space-y-4 border-b border-[#c9ad7d]/80 px-5 py-4">
+          {/* Search */}
+          <div>
+            <div className="relative">
+              <Search
+                size={18}
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
+              />
 
-            <Search
-              size={16}
-              className="pointer-events-none absolute left-3 top-[42px] text-muted"
-            />
-
-            <input
-              id="issue-search"
-              type="search"
-              value={searchInput}
-              onChange={(event) => {
-                setSearchInput(event.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search by title or repository..."
-              className="h-10 w-full rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 pl-9 pr-3 font-serif text-xs text-[#493321] outline-none placeholder:text-muted-soft focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
-            />
+              <input
+                id="issue-search"
+                type="search"
+                value={searchInput}
+                onChange={(event) => {
+                  setSearchInput(event.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Search by title or repository..."
+                className="h-12 w-full rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 pl-11 pr-4 font-serif text-sm text-[#493321] outline-none placeholder:text-muted-soft focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
+              />
+            </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="issue-platform-status"
-              className="mb-2 block font-serif text-xs font-semibold text-muted"
-            >
-              Platform status
-            </label>
+          {/* Status filters */}
+          <div className="grid gap-3 md:grid-cols-2">
+            <div>
+              <select
+                id="issue-platform-status"
+                value={platformStatusFilter}
+                onChange={(event) => {
+                  setPlatformStatusFilter(event.target.value);
+                  setCurrentPage(1);
+                }}
+                className="h-12 w-full cursor-pointer rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 px-3 font-serif text-sm text-[#493321] outline-none focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
+              >
+                <option value="">All platform statuses</option>
+                <option value="OPEN">Open</option>
+                <option value="CLOSED">Closed</option>
+              </select>
+            </div>
 
-            <select
-              id="issue-platform-status"
-              value={platformStatusFilter}
-              onChange={(event) => {
-                setPlatformStatusFilter(event.target.value);
-                setCurrentPage(1);
-              }}
-              className="h-10 w-full cursor-pointer rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 px-3 font-serif text-xs text-[#493321] outline-none focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
-            >
-              <option value="">All platform statuses</option>
-              <option value="OPEN">Open</option>
-              <option value="CLOSED">Closed</option>
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="issue-personal-status"
-              className="mb-2 block font-serif text-xs font-semibold text-muted"
-            >
-              My status
-            </label>
-
-            <select
-              id="issue-personal-status"
-              value={personalStatusFilter}
-              onChange={(event) => {
-                setPersonalStatusFilter(event.target.value);
-                setCurrentPage(1);
-              }}
-              className="h-10 w-full cursor-pointer rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 px-3 font-serif text-xs text-[#493321] outline-none focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
-            >
-              <option value="">All personal statuses</option>
-              <option value="TODO">To do</option>
-              <option value="IN_PROGRESS">In progress</option>
-              <option value="DONE">Done</option>
-            </select>
+            <div>
+              <select
+                id="issue-personal-status"
+                value={personalStatusFilter}
+                onChange={(event) => {
+                  setPersonalStatusFilter(event.target.value);
+                  setCurrentPage(1);
+                }}
+                className="h-12 w-full cursor-pointer rounded-md border border-[#c9ad7d] bg-[#fffaf0]/90 px-3 font-serif text-sm text-[#493321] outline-none focus:border-[#657044] focus:ring-2 focus:ring-[#657044]/15"
+              >
+                <option value="">All personal statuses</option>
+                <option value="TODO">To do</option>
+                <option value="IN_PROGRESS">In progress</option>
+                <option value="DONE">Done</option>
+              </select>
+            </div>
           </div>
 
           {(searchInput || platformStatusFilter || personalStatusFilter) && (
-            <div className="md:col-span-3">
+            <div>
               <button
                 type="button"
                 onClick={() => {

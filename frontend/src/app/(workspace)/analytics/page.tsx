@@ -357,32 +357,34 @@ export default function AnalyticsPage() {
           Analytics
         </h1>
 
-        <ParchmentPanel>
-          <div className="px-6 py-14 text-center">
-            <GitBranch
-              size={34}
-              strokeWidth={1.5}
-              className="mx-auto text-[#80602d]"
-            />
+        <div className="mt-6">
+          <ParchmentPanel>
+            <div className="px-6 py-14 text-center">
+              <GitBranch
+                size={34}
+                strokeWidth={1.5}
+                className="mx-auto text-[#80602d]"
+              />
 
-            <h2 className="mt-4 font-serif text-2xl font-semibold text-[#493321]">
-              Your portfolio starts here
-            </h2>
+              <h2 className="mt-4 font-serif text-2xl font-semibold text-[#493321]">
+                Your portfolio starts here
+              </h2>
 
-            <p className="mx-auto mt-2 max-w-md font-serif text-base italic leading-relaxed text-muted">
-              Add repositories to your workspace to start exploring your tracked
-              issues and pull request contributions.
-            </p>
+              <p className="mx-auto mt-2 max-w-md font-serif text-base italic leading-relaxed text-muted">
+                Add repositories to your workspace to start exploring your
+                tracked issues and pull request contributions.
+              </p>
 
-            <Link
-              href="/repositories"
-              className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#9b7b45] bg-[#f0dfbd]/90 px-5 font-serif text-sm font-semibold text-[#594323] shadow-sm transition-colors hover:bg-[#e7d1a7]"
-            >
-              Explore repositories
-              <ArrowRight size={16} />
-            </Link>
-          </div>
-        </ParchmentPanel>
+              <Link
+                href="/repositories"
+                className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#9b7b45] bg-[#f0dfbd]/90 px-5 font-serif text-sm font-semibold text-[#594323] shadow-sm transition-colors hover:bg-[#e7d1a7]"
+              >
+                Explore repositories
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+          </ParchmentPanel>
+        </div>
       </div>
     );
   }

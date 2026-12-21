@@ -471,27 +471,19 @@ export default function DashboardPage() {
   return (
     <div className="mx-auto max-w-[1400px] space-y-7 px-5 py-7 md:px-8 md:py-9 xl:px-10">
       {/* Dashboard introduction */}
-      <section
-        className="relative isolate flex min-h-[185px] items-center overflow-hidden rounded-xl border border-[#c49b5e] px-6 py-7 shadow-sm md:px-9"
-        style={{
-          backgroundImage: "url('/artwork/parchment-texture.png')",
-          backgroundSize: 'cover',
-        }}
-      >
+      <section className="relative isolate flex min-h-[185px] items-center overflow-hidden rounded-xl border border-[#c49b5e] shadow-sm">
         <Image
           src="/artwork/dashboard-landscape.png"
           alt=""
-          width={850}
-          height={350}
+          fill
           priority
           unoptimized
-          className="pointer-events-none absolute inset-y-0 right-0 z-0 h-full w-[68%] object-cover object-right opacity-90"
+          sizes="100vw"
+          className="pointer-events-none absolute inset-0 z-0 object-cover object-center"
         />
 
-        <div className="absolute inset-0 z-0 bg-gradient-to-r from-[#f4e5c9] via-[#f4e5c9]/90 to-transparent" />
-
-        <div className="relative z-10 max-w-[600px]">
-          <p className="font-serif text-xs font-bold uppercase tracking-[0.2em] text-muted">
+        <div className="relative z-10 max-w-[600px] px-6 py-7 md:px-9">
+          <p className="font-serif text-xs font-bold uppercase tracking-[0.2em] text-[#493321]">
             Your workspace
           </p>
 
@@ -499,7 +491,7 @@ export default function DashboardPage() {
             Overview
           </h1>
 
-          <p className="mt-2 font-serif text-base italic text-muted md:text-lg">
+          <p className="mt-2 font-serif text-base italic text-[#493321] md:text-lg">
             A clear picture of your open-source journey.
           </p>
         </div>

@@ -792,7 +792,7 @@ export default function SettingsPage() {
 
             {/* USER IDENTITY */}
             <div className="flex flex-col gap-5 border-b border-[#c9ad7d]/80 pb-6 sm:flex-row sm:items-center">
-              <div className="flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full border-2 border-[#a77c3d] bg-[#e4c58c]/85 font-serif text-2xl font-bold text-[#593b1e] shadow-sm">
+              <div className="flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full bg-[#657044] font-serif text-2xl font-bold text-[#fff5e3] shadow-[0_2px_5px_rgba(65,45,20,0.18)]">
                 {getInitials(user.name)}
               </div>
 
