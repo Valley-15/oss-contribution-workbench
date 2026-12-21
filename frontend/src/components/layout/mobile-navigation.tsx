@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   ChartNoAxesCombined,
@@ -29,13 +29,42 @@ const additionalNavigation = [
 export default function MobileNavigation() {
   const pathname = usePathname();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  const navigationRef = useRef<HTMLElement>(null);
 
   const isAdditionalPage = additionalNavigation.some(
     (item) => item.href === pathname,
   );
 
+  useEffect(() => {
+    if (!isMoreOpen) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !navigationRef.current?.contains(event.target)
+      ) {
+        setIsMoreOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setIsMoreOpen(false);
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isMoreOpen]);
+
   return (
     <nav
+      ref={navigationRef}
       aria-label="Mobile navigation"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-[#b99a70] bg-[#f4e6cb] pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_12px_rgba(75,48,20,0.12)] md:hidden"
       style={{

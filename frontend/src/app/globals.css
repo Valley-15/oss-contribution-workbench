@@ -159,3 +159,21 @@ button:disabled,
 select:disabled {
   cursor: not-allowed;
 }
+
+/* Public homepage: Monet-inspired parchment hero */
+.public-hero {
+  background-color: #f8eedb;
+  background-image: url('/real_art/monet-poppy-field-hero.png');
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+}
+
+/* Mobile hero background */
+@media (max-width: 767px) {
+  .public-hero {
+    min-height: calc(100svh - 76px);
+    background-size: auto 100%;
+    background-position: center right;
+  }
+}

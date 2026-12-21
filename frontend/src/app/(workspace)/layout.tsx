@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import AppHeader from '@/components/layout/app-header';
 import AppSidebar from '@/components/layout/app-sidebar';
+import AppFooter from '@/components/layout/app-footer';
 import MobileNavigation from '@/components/layout/mobile-navigation';
 
 export default function WorkspaceLayout({
@@ -32,6 +33,8 @@ export default function WorkspaceLayout({
           <AppHeader />
 
           <main className="min-w-0 flex-1 pb-24 md:pb-8">{children}</main>
+
+          <AppFooter />
         </div>
       </div>
 
