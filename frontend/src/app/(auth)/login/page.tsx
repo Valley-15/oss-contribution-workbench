@@ -59,6 +59,7 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [googleReady, setGoogleReady] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(true);
   const googleButtonRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -129,6 +130,35 @@ export default function LoginPage() {
   useEffect(() => {
     let cancelled = false;
 
+    const retryDelays = [5000, 10000, 15000, 20000];
+
+    async function getGoogleNonce(): Promise<{ nonce: string }> {
+      for (let attempt = 0; ; attempt += 1) {
+        if (cancelled) {
+          throw new Error('Google sign-in initialization cancelled.');
+        }
+
+        try {
+          return await apiGet<{ nonce: string }>('/auth/google/nonce');
+        } catch (error) {
+          const isRetryable =
+            error instanceof ApiConnectionError ||
+            (error instanceof ApiError &&
+              [502, 503, 504].includes(error.status));
+
+          const delay = retryDelays[attempt];
+
+          if (!isRetryable || delay === undefined) {
+            throw error;
+          }
+
+          await new Promise<void>((resolve) => {
+            window.setTimeout(resolve, delay);
+          });
+        }
+      }
+    }
+
     async function initializeGoogle() {
       try {
         const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
@@ -137,7 +167,7 @@ export default function LoginPage() {
           throw new Error('Google client ID is not configured.');
         }
 
-        const { nonce } = await apiGet<{ nonce: string }>('/auth/google/nonce');
+        const { nonce } = await getGoogleNonce();
 
         if (cancelled || !googleButtonRef.current) {
           return;
@@ -151,9 +181,11 @@ export default function LoginPage() {
 
         if (!cancelled) {
           setGoogleReady(true);
+          setGoogleLoading(false);
         }
       } catch {
         if (!cancelled) {
+          setGoogleLoading(false);
           setError(
             'Google sign-in is currently unavailable. Please try again later.',
           );
@@ -311,7 +343,7 @@ export default function LoginPage() {
       </form>
 
       <div className="mt-5 flex justify-center">
-        {!googleReady && (
+        {googleLoading && (
           <div className="flex min-h-10 items-center gap-2 font-serif text-xs text-muted">
             <span>Loading Google sign-in...</span>
           </div>
